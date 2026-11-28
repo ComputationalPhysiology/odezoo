@@ -1,3 +1,4 @@
+import importlib.metadata
 import io
 import json
 import sys
@@ -17,7 +18,7 @@ def test_help_exits_0():
 def test_version(capsys):
     with pytest.raises(SystemExit):
         main(["--version"])
-    assert capsys.readouterr().out.strip() == "odezoo 0.1.0"
+    assert capsys.readouterr().out.strip() == f"odezoo {importlib.metadata.version('odezoo')}"
 
 
 def test_no_command_prints_help_and_returns_2(capsys):

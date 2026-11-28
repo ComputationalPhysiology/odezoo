@@ -13,7 +13,7 @@ import odezoo
 
 
 def test_version_matches_metadata():
-    assert odezoo.__version__ == importlib.metadata.version("odezoo") == "0.1.0"
+    assert odezoo.__version__ == importlib.metadata.version("odezoo")
 
 
 def test_import_does_not_load_rich():
