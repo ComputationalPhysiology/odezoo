@@ -48,14 +48,16 @@ odezoo info ohara_rudy_2011
 
 shows the paper (DOI, PubMed), species, cell type, review status, the other models of its family,
 and each version's format, date, licence and source. `odezoo info <id> --json` adds each version's
-sha256 and the model's **description**, which the table does not show: read it, it says things such
-as which parameter selects the cell type, or which inputs a contraction model expects. The number of
-states is not in the registry; see the table below or load the file.
+sha256 and the model's **description** (odezoo 0.2 shows the description only in the JSON; later
+releases show it in the table too): read it, it says things such as which parameter selects the
+cell type, or which inputs a contraction model expects. The number of states is not in the
+registry; see the table below or load the file.
 
-The documentation site has a page per model (https://computationalphysiology.github.io/odezoo,
-search box or the model list) with a 3 s simulation run with gotranx, or the stage at which that
-run failed. Check it before proposing a model the user will convert with gotranx: not every
-registry file converts ([gotchas.md](gotchas.md)).
+**Check that it runs in gotranx before proposing it.** The documentation site simulates every model
+with gotranx for 3 s. https://computationalphysiology.github.io/odezoo/simulations/ lists each
+model as ok, failed (with the stage and the error) or timed out, and each model's page shows its
+result. Not every registry file loads ([gotchas.md](gotchas.md)): leave a failing model out of the
+candidates, or name it with the failure and an alternative.
 
 ## What "reviewed" means
 
@@ -66,10 +68,12 @@ unreviewed model has not been checked; say so when proposing one.
 ## Cell types: separate ids or a parameter
 
 - **Separate ids, one file each**: `tentusscher_2006_endo`, `tentusscher_2006_epi`,
-  `tentusscher_2006_m` (likewise `tentusscher_2004_*` and `sakmann_2000_*`). `--family` lists them.
+  `tentusscher_2006_m` (likewise `tentusscher_2004_*`, and `sakmann_2000_*`, which does not load in
+  gotranx). `--family` lists them.
 - **One file with a parameter**: `ohara_rudy_2011`, `torord_dyn_cl` and `tworld` have a
   `celltype` parameter (0 = endocardial, the default; 1 = epicardial; 2 = midmyocardial);
-  `grandi_2010` has `epi` (1 = epicardial, the default). The id names the default cell type only.
+  `grandi_2010` has `epi` (1 = epicardial, the default). The id names the default cell type only;
+  `odezoo search midmyocardial` finds the models that have a midmyocardial type.
   Set the parameter in the generated code (or in the `.ode` file) for the other types.
 
 For a tissue with several cell types (transmural heterogeneity), this matters: a model with a
@@ -80,17 +84,19 @@ API. Mention the midmyocardial variant when the user asks for endo and epi.
 
 ## Starting points (confirm with `odezoo info` and the user)
 
-Numbers of states are those gotranx reports after conversion.
+Numbers of states are those gotranx reports after conversion. "Does not load" and "times out" are
+the site's results with gotranx (checked 2026-11-28); look at the Simulations page for the current
+state.
 
 | Purpose | Candidates |
 |---|---|
 | Teaching, fast qualitative tissue runs | `fitzhugh_nagumo_1961` (2 states), `beeler_reuter_1977` (8, canine) |
 | Human ventricle, tissue scale | `tentusscher_2006_*` (19 states, separate endo/mid/epi files) |
-| Human ventricle, detailed | `ohara_rudy_2011` (41), `torord_dyn_cl` (45, ToR-ORd with dynamic chloride, GPL), `grandi_2010` (39), `tworld` (2025, GPL; check that it converts) |
-| Human atrium | `courtemanche_1998` (21), `maleckar_2008` (30), `nygren_1998` (check that it converts) |
+| Human ventricle, detailed | `ohara_rudy_2011` (41), `torord_dyn_cl` (45, ToR-ORd with dynamic chloride, GPL), `tworld` (93, 2025; only its fixed version `v1`, added after odezoo 0.2, loads: [gotchas.md](gotchas.md)), `grandi_2010` (39; does not load) |
+| Human atrium | `courtemanche_1998` (21; slow to load with gotranx's default guards), `maleckar_2008` (30), `nygren_1998` (does not load) |
 | Human Purkinje | `stewart_2009` (20) |
 | Sinoatrial node (rabbit) | `zhang_2000`, `dokos_1996`, `demir_1999` |
-| Animal ventricle | guinea pig `luo_rudy_1991`, `faber_rudy_2000`; canine `fox_2002`, `hund_rudy_2004`; rabbit `puglisi_bers_2001` (unreviewed); rat `pandit_2001`; mouse `bondarenko_2004`, `wang_sobie_2008` |
+| Animal ventricle | guinea pig `luo_rudy_1991`, `faber_rudy_2000`; canine `fox_2002`, `hund_rudy_2004` (times out); rabbit `puglisi_bers_2001` (unreviewed; does not load); rat `pandit_2001`; mouse `bondarenko_2004`, `wang_sobie_2008` |
 | Contraction (myofilament) | `land_2017` (human, 7 states, used with O'Hara-Rudy/ToR-ORd), `lewalle_2024`, `rice_2008` (rat), `tran_2010`, `tewari_2016`, `marzban_2020`, `rdq20_mf`, `musgrave_2025` (atrial) |
 | Circulation | `regazzoni_2022` (closed loop, four chambers, 12 states) |
 

@@ -42,7 +42,8 @@ odezoo values category
 ```
 
 - **Version.** This skill describes odezoo 0.2 or later (`odezoo values` and the `--no-pager`,
-  `--ids` and `--json` options). If `odezoo values category` fails, recommend upgrading
+  `--ids` and `--json` options). What counts is whether `odezoo values category` works (an editable
+  install can report an old `__version__`); if it fails, recommend upgrading
   (`python -m pip install -U odezoo`).
 - **The registry is part of the install.** A pip install carries the registry as it was at that
   release. If the user needs a model added since, they need a newer release, a git install, or a
@@ -61,7 +62,8 @@ long table opens a pager and waits for a key press. `info` and `values` do not p
 ## Step 2: Interview the user
 
 Ask one question at a time, multiple choice with an "other" option, and say why it matters when that
-is not obvious. Skip a topic the user already answered (confirm instead). If they name an exact model
+is not obvious. Skip a topic the user already answered (confirm instead), and one whose answer would
+not change the recommendation (when the request leaves two or three models, propose them now). If they name an exact model
 ("fetch Courtemanche"), confirm the id with `odezoo search` and go straight to topic 3. Topics, in
 order:
 
@@ -86,8 +88,10 @@ Present **2–3 candidate models with trade-offs and a recommendation**: species
 number of states (cost in tissue; [choosing.md](choosing.md) lists them for common models, otherwise
 load the file), reviewed or not, format (CellML needs conversion, `.ode` loads directly), licence,
 and whether cell types are separate ids or a parameter in one file (this matters for a tissue with
-several cell types, [choosing.md](choosing.md)). Get the facts from `odezoo info <id> --json`
-rather than memory: only the JSON has the model's description. If the user named the model, skip
+several cell types, [choosing.md](choosing.md)), and whether it runs in gotranx: check
+https://computationalphysiology.github.io/odezoo/simulations/ and leave out, or flag, a model that
+fails or times out there. Get the facts from `odezoo info <id> --json` rather than memory: in odezoo
+0.2 only the JSON has the model's description. If the user named the model, skip
 the candidates: confirm the id, show its versions and licence, and go on to the delivery. Then the
 **delivery**:
 
@@ -138,11 +142,13 @@ offline machines: [fetching.md](fetching.md).
    warnings, which are expected ([gotchas.md](gotchas.md)).
 2. **Read the converted model** before anyone uses it ([fetching.md](fetching.md)): its time unit
    (most CellML electrophysiology models are in ms, the contraction `.ode` files in s), the name of
-   the membrane potential, the model's own stimulus (amplitude, start, period, end), and the
-   parameter that selects the cell type, if any.
+   the membrane potential (always pass it to the solver by name: a state called `v` can be a
+   gate), the model's own stimulus (amplitude, start, period, end), and the parameter that selects
+   the cell type, if any.
 3. If the gotranx-odes skill is available, continue with its Step 5 (one beat against a
    reference). Otherwise generate Python code (`gotranx ode2py models/<id>.ode -o <id>.py`), and run
-   one beat with the model's own stimulus using the generated `rhs` and
+   one beat with the model's own stimulus using the generated `rhs` (if code generation stalls, see
+   [gotchas.md](gotchas.md): `--no-remove-singularities`) and
    `scipy.integrate.solve_ivp(method="BDF", max_step=<half the stimulus duration>)`: the membrane
    potential should make an upstroke and return to rest. For a tissue solver, see
    [fetching.md](fetching.md) for what it needs from the file.
@@ -173,11 +179,13 @@ Use a related skill if it is available; if not, follow the link.
   file from the Physiome Model Repository, outside odezoo).
 - **Pin the version** in anything that will be rerun: the default version can change when the
   registry is updated.
-- **Respect licences**: each version has its own (most are CC-BY-3.0, the ToR-ORd and T-World
-  files are GPL-3.0-only, the `.ode` contraction and circulation files MIT). Tell the user before
+- **Respect licences**: each version has its own (most are CC-BY-3.0, the ToR-ORd file is
+  GPL-3.0-only, the `.ode` contraction and circulation files MIT; T-World was relicensed from
+  GPL-3.0-only to MIT after odezoo 0.2). Read it in `odezoo info <id>`. Tell the user before
   they commit or redistribute a file.
 - **Units and stimulus**: check the time unit and the model's own stimulus before coupling or
   simulating ([gotchas.md](gotchas.md)).
 - Top pitfalls (all in [gotchas.md](gotchas.md)): a pager hanging the agent; the bundled registry
   being the release snapshot; cell type as a parameter in one file versus separate ids; an unpinned
-  default version changing; a fetch refusing to overwrite a different file.
+  default version changing; a fetch refusing to overwrite a different file; a model that does not
+  load in gotranx, or loads only after many minutes; the solver following a gate called `v`.

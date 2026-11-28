@@ -38,10 +38,10 @@ and gets an endocardial one.
 0 endo, 1 epi, 2 mid, in `ohara_rudy_2011`, `torord_dyn_cl`, `tworld`; `epi` in `grandi_2010`);
 the id and cell type in the registry name only the default. Others (`tentusscher_2006_*`,
 `tentusscher_2004_*`, `sakmann_2000_*`) are separate ids with separate files.
-**Do instead:** read the description in `odezoo info <id>`, and set the parameter in the generated
-code or the `.ode` file.
+**Do instead:** read the description in `odezoo info <id> --json` (odezoo 0.2 shows it only in the
+JSON), and set the parameter in the generated code or the `.ode` file.
 <!-- verified: model.toml descriptions; 1 = epi, 2 = mid read from the conditionals in the converted
-ohara_rudy_2011 and torord_dyn_cl files; not checked for tworld -->
+ohara_rudy_2011 and torord_dyn_cl files, and from the comment on `celltype` in the tworld file -->
 
 ## A fetch refuses to write the file
 
@@ -57,10 +57,12 @@ stimulus to zero, changed the cell type).
 
 **What happens:** the model ends up in a file named `models`, not in a folder.
 **Why:** `dest` that is an existing folder gets `<id>.<ext>` in it; anything else is the path of the
-file. `odezoo fetch -o models/` creates the folder, `get` does not.
+file, and its parent folders are created. In odezoo 0.2 that holds even for `dest="models/"`; later
+releases treat a trailing `/` as a folder and create it. `odezoo fetch -o models/` always creates the
+folder.
 **Do instead:** create the folder first (`Path("models").mkdir(exist_ok=True)`), or pass the full
 file name (`dest="models/land_2017.ode"`).
-<!-- verified: ran it -->
+<!-- verified: ran it with odezoo 0.2.0 -->
 
 ## The job fails on a compute node
 
@@ -75,8 +77,10 @@ folder the job also uses (`ODEZOO_CACHE_DIR` or `cache_dir=`). A cached file nee
 **What happens:** a model file ends up in a repository or a supplementary archive under terms the
 user did not intend.
 **Why:** each version has its own licence: most are CC-BY-3.0 (attribution), the `.ode` contraction
-and circulation files MIT, `torord_dyn_cl` and `tworld` GPL-3.0-only. A version under a licence that
-does not allow redistribution has no copy in the repository and is fetched from its source.
+and circulation files MIT, `torord_dyn_cl` GPL-3.0-only. `tworld` is listed as GPL-3.0-only in
+odezoo 0.2; upstream has since relicensed it under MIT, and later registries say so. A version under
+a licence that does not allow redistribution has no copy in the repository and is fetched from its
+source.
 **Do instead:** tell the user the licence (`odezoo info <id>`) before they commit or share the file;
 otherwise commit the fetch command, not the file.
 <!-- verified: registry contents -->
@@ -104,26 +108,45 @@ tissue solver stimulates, and check the end time for long protocols. An adaptive
 ## Not every registry file converts with gotranx
 
 **What happens:** `gotranx cellml2ode` fails, or converts but the `.ode` file does not load.
-**Why:** odezoo stores files exactly as published. With gotranx 2.11 and myokit 1.39 (checked on
-2026-11-28; newer versions may fix these):
-`tworld` is refused by myokit's CellML importer ("Each connection in a model must connect a unique
-pair of components", PKA and contraction); `nygren_1998` converts but the `.ode` file fails to parse
-(a variable named `dot`).
-**Do instead:** before proposing a model for gotranx, look at its page on the documentation site,
-which shows whether gotranx could load and simulate it; convert it early and offer an alternative if
-it fails. Report conversion failures upstream (gotranx or myokit), not by editing the registry file.
-<!-- verified: ran cellml2ode on both, 2026-11-28 -->
+**Why:** odezoo stores files exactly as published. On 2026-11-28 the site's run listed 10 models
+that fail to load and 2 that time out, among them `grandi_2010`, `nygren_1998`, `puglisi_bers_2001`,
+`sakmann_2000_*` and `tworld`'s upstream file. Two examples, the same with gotranx 2.9 and 2.11 and
+myokit 1.39 and 1.41:
+`tworld`'s upstream file is refused by myokit's CellML importer ("Each connection in a model must
+connect a unique pair of components", PKA and contraction); its version `v1`, added after odezoo 0.2,
+merges the two connections and loads. `nygren_1998` converts, but the converted file writes a
+derivative used inside another equation as `dot(x)`, which gotranx's `.ode` parser rejects
+("Unexpected token ... Previous tokens: [Token('VARIABLE', 'dot')]").
+**Do instead:** before proposing a model for gotranx, look at
+https://computationalphysiology.github.io/odezoo/simulations/ or the model's page; convert it early
+and offer an alternative if it fails. Report conversion failures upstream (gotranx, myokit, or the
+model's authors), not by editing the registry file.
+<!-- verified: ran cellml2ode on both with both version pairs, and read the site, 2026-11-28 -->
 
 ## Loading a converted model takes many minutes
 
 **What happens:** `gotranx.load_ode` (and so `ode2py`) seems to hang on some converted CellML models.
 **Why:** gotranx's singularity guards (on by default since 2.9) analyse every expression; for
-`courtemanche_1998` this took more than 10 minutes here, against 0.5 s with
-`remove_singularities=False`.
+`courtemanche_1998` loading did not finish in 15 minutes, against 0.14 s with
+`remove_singularities=False` (`hund_rudy_2004` also times out on the site). Code generation
+(`gotranx ode2py`, and fenicsx-beat's command line, which generates code from the `.ode` file) loads
+the model the same way, so it stalls too.
 **Do instead:** tell the user it may take a while and offer to run it in the background; for a quick
-look (number of states, names), load with `gotranx.load_ode(path, remove_singularities=False)`. Keep
-the guards for the code that will be simulated unless the user decides otherwise.
-<!-- verified: timed on 2026-11-28 with gotranx 2.11 -->
+look (number of states, names), load with `gotranx.load_ode(path, remove_singularities=False)`. To
+generate code without the guards, pass `--no-remove-singularities` to `gotranx ode2py`. Keep the
+guards for the code that will be simulated unless the user decides otherwise, and then generate the
+code once (on a login node, not in every job) and reuse it.
+<!-- verified: timed on 2026-11-28 with gotranx 2.11 (load) and 2.9 (ode2py, both settings) -->
+
+## fenicsx-beat follows the wrong variable
+
+**What happens:** the tissue simulation runs, but the "membrane potential" stays near 0 or 1.
+**Why:** fenicsx-beat's default `cell.v_name` is `v`, and some models have a state called `v` that
+is not the membrane potential: in `courtemanche_1998` the membrane potential is `V` and `v` is a
+gating variable. Nothing fails; beat follows the gate.
+**Do instead:** always set `cell.v_name`, after checking the name with `grep -n "_dt = "` on the
+converted file.
+<!-- verified: courtemanche_1998 converted .ode, 2026-11-28 -->
 
 ## Adding a model: the file changes on its way in
 

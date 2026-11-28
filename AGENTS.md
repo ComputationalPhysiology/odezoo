@@ -101,9 +101,8 @@ hatchling build hook in `hatch_build.py`. After changing `models/`, use `--regis
 - `plugins/odezoo/skills/odezoo-models/` is an agent skill (Agent Skills format, packaged as a
   Claude Code plugin through `.claude-plugin/marketplace.json`). It names odezoo's API, command
   line options, model ids and version ids; update it when you add, rename or remove one, as
-  `tests/test_agent_skill.py` fails on stale names. The plugin's version in
-  `plugins/odezoo/.claude-plugin/plugin.json` must equal the package version (the test checks);
-  change both when releasing.
+  `tests/test_agent_skill.py` fails on stale names. The plugin has no version on purpose: installs
+  follow the repository's commits, so a release needs no change to it.
 
 ## Git
 

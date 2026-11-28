@@ -6,7 +6,6 @@ import importlib
 import itertools
 import json
 import re
-import tomllib
 from pathlib import Path
 
 import odezoo
@@ -71,13 +70,16 @@ def test_marketplace_manifest():
     assert (_plugin_dir() / ".claude-plugin" / "plugin.json").is_file()
 
 
-def test_plugin_manifest_version_matches_package():
+def test_plugin_manifest_has_no_version():
+    """Without a version, plugin installs follow the repository's commits; a version would hold
+    users on it until someone remembers to change it at release."""
     plugin = json.loads(
         (_plugin_dir() / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")
     )
     assert plugin["name"] == REPO
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    assert plugin["version"] == project["version"]
+    assert "version" not in plugin
+    (entry,) = _marketplace()["plugins"]
+    assert "version" not in entry
 
 
 def test_skill_frontmatter_is_portable_and_small():
@@ -139,23 +141,36 @@ def test_skill_package_names_resolve():
     assert not bad, f"unknown {IMPORT_NAME} names: {bad}"
 
 
+# A model id as the skill writes it in prose and tables: a name with a year, and an optional
+# cell-type suffix or `*` for a family (`tentusscher_2006_epi`, `sakmann_2000_*`).
+YEAR_ID = re.compile(r"\b[a-z][a-z_]*_(?:19|20)\d\d(?:_\*|_[a-z]+\b)?")
+
+
 def test_skill_model_ids_exist():
-    """Every model id the skill passes to `odezoo info`/`fetch`, or to `get`/`model`, is in the
-    bundled registry, and every version it pins exists."""
+    """Every model id the skill passes to `odezoo info`/`fetch`, or to `get`/`model`, or names in
+    inline code, is in the bundled registry, and every version it pins exists."""
     known = {m.id: m for m in odezoo.models()}
     text = _skill_text()
     ids = set()
+    pins = []
     for args in _invocations(text):
         if args and args[0] in {"info", "fetch"}:
             ids |= set(itertools.takewhile(lambda a: not a.startswith("-"), args[1:]))
+            if args[0] == "fetch" and "--version" in args[:-1]:
+                pins.append((args[1], args[args.index("--version") + 1]))
     ids = {i for i in ids if re.fullmatch(r"[a-z][a-z0-9_]+", i)}
     ids |= set(re.findall(r"odezoo\.(?:get|model)\(\"([a-z][a-z0-9_]+)\"", text))
     assert ids, "the skill should name example model ids"
-    missing = sorted(ids - set(known))
+    families = set()
+    for span in _code_spans(text):
+        for name in YEAR_ID.findall(span):
+            (families if name.endswith("*") else ids).add(name.rstrip("*").rstrip("_"))
+    missing = sorted(ids - set(known) - {m.family for m in known.values() if m.family})
+    missing += sorted(f"{f}_*" for f in families if not any(k.startswith(f + "_") for k in known))
     assert not missing, f"model ids not in the registry: {missing}"
-    for model_id, version in re.findall(
-        r"odezoo\.get\(\"([a-z][a-z0-9_]+)\"[^)]*version=\"([^\"]+)\"", text
-    ):
+    pins += re.findall(r"odezoo\.get\(\"([a-z][a-z0-9_]+)\"[^)]*version=\"([^\"]+)\"", text)
+    assert pins, "the skill should pin a version"
+    for model_id, version in pins:
         assert version in {v.id for v in known[model_id].versions}, (model_id, version)
 
 
@@ -189,19 +204,32 @@ def _options(parser: argparse.ArgumentParser) -> dict[str, argparse.Action]:
     return {o: a for a in parser._actions for o in a.option_strings}
 
 
+def _positionals(parser: argparse.ArgumentParser) -> list[argparse.Action]:
+    return [
+        a
+        for a in parser._actions
+        if not a.option_strings and not isinstance(a, argparse._SubParsersAction)
+    ]
+
+
 def test_skill_cli_invocations_exist():
+    """Every command, option and positional value with fixed choices (such as the field of
+    `odezoo values`) that the skill runs exists."""
     root = _cli_root()
     calls = _invocations(_skill_text())
     assert calls, f"the skill should show {CLI_PROG} commands"
     bad = []
     for tokens in calls:
         parser = root
+        positionals = _positionals(parser)
         skip_value = False
         for tok in tokens:
             if skip_value:
                 skip_value = False
                 continue
             if tok.startswith("<") or tok in {"...", "…"}:
+                if positionals and positionals[0].nargs is None:
+                    positionals.pop(0)
                 continue
             if tok.startswith("-"):
                 opt = tok.split("=", 1)[0]
@@ -213,9 +241,17 @@ def test_skill_cli_invocations_exist():
                 continue
             subcommands = _subcommands(parser)
             if not subcommands:
-                continue  # a positional argument of a command
+                # A positional argument of a command: check it against fixed choices.
+                if positionals:
+                    action = positionals[0]
+                    if action.choices is not None and tok not in action.choices:
+                        bad.append(f"{' '.join(tokens)}: {tok} is not one of {action.choices}")
+                    if action.nargs is None:
+                        positionals.pop(0)
+                continue
             if tok not in subcommands:
                 bad.append(f"{' '.join(tokens)}: no subcommand {tok}")
                 break
             parser = subcommands[tok]
+            positionals = _positionals(parser)
     assert not bad, f"unknown CLI commands/options: {bad}"

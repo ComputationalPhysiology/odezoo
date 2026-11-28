@@ -14,11 +14,11 @@ current folder by default).
 
 - Without options, `fetch` takes the model's default version, else its newest. `--version` names
   one, and works with one model id only (pin several models with one `fetch` each); `--format`
-  takes the newest version in that format.
+  takes the default version if it is in that format, else the newest in it.
 - An identical file already there is left alone; a different one is refused unless `--force`
   ([gotchas.md](gotchas.md)).
 - Every file is checked against the registry's sha256. odezoo tries a registry checkout given with
-  `--registry`, then the cache, then this repository's copy on GitHub (pinned to a commit), then the
+  `--registry` (or `ODEZOO_REGISTRY`), then the cache, then this repository's copy on GitHub (pinned to a commit), then the
   upstream source. If none gives the right bytes, the error lists each place and why.
 
 ## Python
@@ -34,7 +34,8 @@ path = odezoo.get("land_2017", version="github-6e5a5aa", dest="models")  # model
 ```
 
 `get` returns the path. `dest` that is an existing folder gets `<id>.<ext>` in it; anything else is
-taken as the file name. `cache=False` needs `dest`. `force=True` overwrites a different file.
+taken as the file name, and its parent folders are created (in odezoo 0.2 even `"models/"` is a file
+name; later releases treat a trailing `/` as a folder). `cache=False` needs `dest`. `force=True` overwrites a different file.
 Errors a user can cause are `odezoo.OdezooError` subclasses: `odezoo.ModelNotFound` (with
 suggestions), `odezoo.VersionNotFound`, `odezoo.FetchError` (lists every place tried),
 `odezoo.OutputExistsError`.
@@ -55,7 +56,7 @@ Versions are append-only: a version id, once released, always means the same byt
 ## The cache
 
 Downloads are kept by sha256 in the cache folder (`odezoo cache dir` prints it; by default
-`~/.cache/odezoo` on Linux, `~/Library/Caches/odezoo` on macOS, `%LOCALAPPDATA%\odezoo\Cache` on
+`~/.cache/odezoo` on Linux (`$XDG_CACHE_HOME/odezoo` if that is set), `~/Library/Caches/odezoo` on macOS, `%LOCALAPPDATA%\odezoo\Cache` on
 Windows). Change it with `--cache-dir PATH` or `ODEZOO_CACHE_DIR`; a flag beats the
 environment variable. `odezoo cache clear` empties it; `odezoo fetch --no-cache` neither reads nor
 writes it.
@@ -69,7 +70,8 @@ A cached file is served without any network access. For a cluster whose compute 
 ODEZOO_CACHE_DIR=/shared/project/odezoo-cache odezoo fetch tentusscher_2006_epi --version pmr-5dc4239 -o models/
 ```
 
-Then either use the file in `models/` directly (simplest), or call
+On Windows, set the variable first (PowerShell: `$env:ODEZOO_CACHE_DIR = "..."`) or pass
+`--cache-dir`. Then either use the file in `models/` directly (simplest), or call
 `odezoo.get(..., cache_dir="/shared/project/odezoo-cache")` (or set `ODEZOO_CACHE_DIR`) in the job.
 With a different or empty cache, the job fails with `odezoo.FetchError` listing the URLs it could
 not reach.
@@ -97,7 +99,8 @@ Then read the `.ode` file before generating code:
   `.ode` files are in s (the header says so, e.g. Land: `# Units: s, uM, um, Pa`). Convert before
   coupling (the gotranx-odes skill's composition guide).
 - **Membrane potential name**: `grep -n "_dt = " models/<id>.ode` lists the derivatives (`V`, `v`,
-  `membrane_V`, ...). Downstream solvers ask for it.
+  `membrane_V`, ...; on Windows, `Select-String "_dt = " models\<id>.ode`). Downstream solvers ask
+  for it. A state called `v` is not always the membrane potential: in Courtemanche it is a gate.
 - **The model's own stimulus**: `grep -in stim models/<id>.ode`. Amplitude, start, duration,
   period, and sometimes an end time (Courtemanche: `stim_end = 50000` ms, so pacing stops after
   50 s). For a tissue simulation where the solver stimulates, set the amplitude to zero.
@@ -118,13 +121,18 @@ None of them reads CellML: convert to `.ode` first. Then it depends on the solve
 driven (use its skill, or its documentation):
 
 - **fenicsx-beat, command line**: takes the `.ode` file itself (`cell.ode_file`) and generates the
-  code. Set `cell.v_name` to the model's membrane potential if it is not `v` (Courtemanche and
-  ten Tusscher use `V`), and set the model's own stimulus amplitude to zero in `cell.parameters`
-  when beat stimulates. Per-region parameters (`cell.regions.<region>.parameters`) can set a
+  code. Always set `cell.v_name` to the model's membrane potential (Courtemanche and ten Tusscher
+  use `V`; Courtemanche's `v` is a gate, which beat's default `v` would silently follow), and set
+  the model's own stimulus amplitude to zero in `cell.parameters` when beat stimulates. Generating
+  the code applies gotranx's singularity guards, which take many minutes for some models
+  (`courtemanche_1998`): warn the user, and run beat once on a login node first
+  ([gotchas.md](gotchas.md)). Per-region parameters (`cell.regions.<region>.parameters`) can set a
   cell-type parameter such as `celltype`, so one file covers endo, mid and epi.
 - **fenicsx-beat, Python; sknm; simcardemsx**: take code generated by gotranx. Generate it once
   (gotranx-odes skill), keep the module next to the simulation script, and record the odezoo
   version it came from.
 
-Read the time and current units against the solver's (beat works in ms; Courtemanche's currents are
-in pA, not pA/pF).
+Read the time and current units against the solver's (beat works in ms). Some models write their
+currents in pA and divide by the capacitance themselves (Courtemanche: `Cm` = 100 pF); that is
+consistent inside the model, but a current added from outside, such as the solver's stimulus, must
+be in the same units.
