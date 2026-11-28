@@ -1,7 +1,8 @@
 id = "tworld"
 name = "T-World (Tomek et al. 2025), endocardial"
-description = "The file's `celltype` parameter selects the cell type; its default, 0, is endocardial."
+description = "The file's `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial. The upstream file does not load in myokit's CellML importer (it has two connections between the `PKA` and `contraction` components); version `v1` merges them and is otherwise the same."
 categories = ["electrophysiology"]
+keywords = ["epicardial", "midmyocardial"]
 species = "human"
 cell_type = "ventricular myocyte, endocardial"
 reviewed = true
@@ -17,12 +18,23 @@ doi = "10.1101/2025.03.24.645031"
 id = "github-581e711"
 format = "cellml"
 sha256 = "be42c38abdd31dbd3aeac0271ad8c59589a936507084db0d0822af9ccad1a282"
-license = "GPL-3.0-only"
+license = "MIT"
 file = "github-581e711.cellml"
 added = 2026-11-03
+notes = "Recorded as GPL-3.0-only; upstream relicensed T-World under MIT in commit aefb012 (prior users may keep using GPL-3.0), where this file is unchanged."
 
 [versions.source]
 type = "github"
 repo = "jtmff/TWorld"
 commit = "581e711a300357e867319e7e67151ff7c834db12"
 path = "CellML/TWorld.cellml"
+
+[[versions]]
+id = "v1"
+format = "cellml"
+sha256 = "214bc2ca1f5a7be72e1066848736fa0f39958deb2f1ab5bd3f1a13d1034c57ba"
+license = "MIT"
+file = "v1.cellml"
+derived_from = "github-581e711"
+added = 2026-11-28
+notes = "The two connections between the PKA and contraction components merged into one, which CellML requires and myokit's importer checks; the equations are unchanged."

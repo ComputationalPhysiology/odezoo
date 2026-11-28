@@ -1,7 +1,8 @@
 id = "ohara_rudy_2011"
 name = "O'Hara-Rudy 2011 (ORd), endocardial"
-description = "The file's `celltype` parameter selects the cell type; its default, 0, is endocardial."
+description = "The file's `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
 categories = ["electrophysiology"]
+keywords = ["epicardial", "midmyocardial"]
 species = "human"
 cell_type = "ventricular myocyte, endocardial"
 reviewed = true

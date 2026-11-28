@@ -1,3 +1,4 @@
+import importlib.metadata
 import io
 import json
 import sys
@@ -17,7 +18,7 @@ def test_help_exits_0():
 def test_version(capsys):
     with pytest.raises(SystemExit):
         main(["--version"])
-    assert capsys.readouterr().out.strip() == "odezoo 0.1.0"
+    assert capsys.readouterr().out.strip() == f"odezoo {importlib.metadata.version('odezoo')}"
 
 
 def test_no_command_prints_help_and_returns_2(capsys):
@@ -63,6 +64,13 @@ def test_info(capsys, checkout):
     assert code == 0 and "https://doi.org/10.1113/jphysiol.1977.sp011853" in out
     assert "pmr-cb090c9" in out and "CC-BY-3.0" in out
     assert "\x1b[" not in out
+
+
+def test_info_shows_the_description(capsys, tmp_path):
+    model = make_model(description="The `celltype` parameter selects the cell type.")
+    root = write_checkout(tmp_path, [(model, {"pmr-cb090c9.cellml": CELLML_BYTES})])
+    out = run(capsys, "--registry", str(root), "info", "beeler_reuter_1977")[1]
+    assert "Description" in out and "parameter selects the cell type" in out
 
 
 def test_info_json(capsys, checkout):

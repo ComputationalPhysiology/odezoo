@@ -185,6 +185,8 @@ def print_model(model: Model, out: Console, *, family: Sequence[str] = ()) -> No
     if model.cell_type:
         rows.append(("Cell type", Text(model.cell_type)))
     rows.append(("Reviewed", "yes" if model.reviewed else "no"))
+    if model.description:
+        rows.append(("Description", Text(model.description)))
     grid = Table.grid(padding=(0, 2))
     grid.add_column(style="bold")
     grid.add_column()

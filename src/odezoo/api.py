@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -196,9 +197,10 @@ def get(
     format : str, optional
         `cellml` or `ode`: the version must be in this format
     dest : Path | str, optional
-        Where to write the file: an existing folder gets `<id>.<ext>` in it, and anything else
-        is the path of the file. By default the file is not copied, and its path in the cache
-        (or in the registry checkout) is returned.
+        Where to write the file: an existing folder, or a path ending in a separator (such as
+        `models/`, created if missing), gets `<id>.<ext>` in it, and anything else is the path of
+        the file. By default the file is not copied, and its path in the cache (or in the
+        registry checkout) is returned.
     cache : bool, optional
         Whether to read and write the cache, by default True; False needs `dest`
     cache_dir : Path | str, optional
@@ -243,6 +245,7 @@ def get(
                 "fix --cache-dir / ODEZOO_CACHE_DIR, or pass dest"
             )
         return path
+    folder = str(dest).endswith(tuple(s for s in (os.sep, os.altsep, "/") if s))
     dest = Path(dest)
-    target = dest / f"{m.id}{v.ext}" if dest.is_dir() else dest
+    target = dest / f"{m.id}{v.ext}" if folder or dest.is_dir() else dest
     return write_output(data, target, force=force)

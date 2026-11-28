@@ -125,8 +125,8 @@ Open <http://localhost:8000/odezoo/>.
 
 For maintainers:
 
-1. Set the new version in `pyproject.toml` and `CITATION.cff` (a test checks they agree), and
-   merge that to `main`.
+1. Set the new version in `pyproject.toml` and `CITATION.cff` (Zenodo takes the release's
+   metadata from `CITATION.cff`), and merge that to `main`.
 2. On GitHub, go to Releases, then Draft a new release, with a new tag `v<version>` on `main`.
 
 Publishing the release creates the tag, and `release.yml` then publishes the package to PyPI.

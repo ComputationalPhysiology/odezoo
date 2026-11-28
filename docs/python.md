@@ -22,8 +22,12 @@ a field name and the same filters.
 ```python
 path = odezoo.get("beeler_reuter_1977")  # the file in the cache
 path = odezoo.get("beeler_reuter_1977", dest=".")  # copied to ./beeler_reuter_1977.cellml
+path = odezoo.get("beeler_reuter_1977", dest="models/")  # models/ is created if missing
 path = odezoo.get("beeler_reuter_1977", version="pmr-cb090c9")
 ```
+
+An existing folder, or a path ending in `/`, gets `<id>.<ext>` in it; any other `dest` is the
+path of the file.
 
 A model's `.ode` version, where it has one, loads directly in gotranx:
 
