@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from helpers import CELLML_BYTES
 
@@ -12,6 +14,14 @@ def test_get_returns_checkout_path(checkout):
 def test_get_into_folder(checkout, tmp_path):
     path = odezoo.get("beeler_reuter_1977", dest=tmp_path, registry=checkout)
     assert path == tmp_path / "beeler_reuter_1977.cellml"
+
+
+@pytest.mark.parametrize("separator", sorted({"/", os.sep}))
+def test_get_into_new_folder_with_trailing_separator(checkout, tmp_path, separator, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    path = odezoo.get("beeler_reuter_1977", dest=f"models{separator}", registry=checkout)
+    assert (tmp_path / "models").is_dir()
+    assert path.resolve() == (tmp_path / "models" / "beeler_reuter_1977.cellml").resolve()
 
 
 def test_get_to_file_path(checkout, tmp_path):

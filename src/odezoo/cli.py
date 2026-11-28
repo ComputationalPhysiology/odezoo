@@ -579,7 +579,11 @@ def build_parser() -> argparse.ArgumentParser:
     fetch.set_defaults(command_parser=fetch)
     fetch.add_argument("ids", nargs="+", metavar="ID")
     fetch.add_argument("--version", help="the version to fetch (one model id only)")
-    fetch.add_argument("--format", choices=list(FORMATS), help="the newest version in FORMAT")
+    fetch.add_argument(
+        "--format",
+        choices=list(FORMATS),
+        help="the default version if it is in FORMAT, else the newest in FORMAT",
+    )
     fetch.add_argument(
         "-o", "--output", default=".", metavar="DIR", help="folder to write <id>.<ext> into"
     )

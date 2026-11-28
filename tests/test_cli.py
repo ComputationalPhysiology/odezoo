@@ -66,6 +66,13 @@ def test_info(capsys, checkout):
     assert "\x1b[" not in out
 
 
+def test_info_shows_the_description(capsys, tmp_path):
+    model = make_model(description="The `celltype` parameter selects the cell type.")
+    root = write_checkout(tmp_path, [(model, {"pmr-cb090c9.cellml": CELLML_BYTES})])
+    out = run(capsys, "--registry", str(root), "info", "beeler_reuter_1977")[1]
+    assert "Description" in out and "parameter selects the cell type" in out
+
+
 def test_info_json(capsys, checkout):
     out = run(capsys, "--registry", str(checkout), "info", "beeler_reuter_1977", "--json")[1]
     assert json.loads(out)["paper"]["pubmed"] == 874889

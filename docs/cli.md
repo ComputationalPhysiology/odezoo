@@ -48,8 +48,9 @@ odezoo values cell_type --json
 ## One model
 
 `odezoo info ID` shows a model's paper with its DOI and PubMed links, the other models in its
-family, and a table of its versions: format, date added, licence, and where each comes from.
-`--json` prints the model as JSON.
+family, its description (which says, for example, which parameter selects the cell type, or which
+inputs a contraction model expects), and a table of its versions: format, date added, licence, and
+where each comes from. `--json` prints the model as JSON, with each version's sha256.
 
 ```
 odezoo info tentusscher_2006_epi
@@ -66,7 +67,8 @@ odezoo fetch $(odezoo search --format cellml --ids) -o models/
 ```
 
 Without options it fetches the model's default version, else its newest. `--version V` fetches a
-given version (with one model id only), and `--format F` the newest version in a format.
+given version (with one model id only), and `--format F` the default version if it is in that
+format, else the newest in it.
 `--force` overwrites a different file that is already there; an identical one is left alone.
 
 Every file is checked against the sha256 in the registry. odezoo tries, in order: a registry
