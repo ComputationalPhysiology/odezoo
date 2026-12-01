@@ -179,3 +179,79 @@ def exit_hard(job: Any, out_dir: Path) -> Any:
     import os
 
     os._exit(3)
+
+
+COMPOSED_SHA = "c" * 64
+
+
+def composition_dict() -> dict[str, Any]:
+    """The spec's composed model, `torord_dyn_cl_land_2017`, as `model.toml` would parse"""
+    return {
+        "id": "torord_dyn_cl_land_2017",
+        "name": "ToR-ORd-dynCl and Land 2017",
+        "description": "ToR-ORd-dynCl and Land 2017, coupled both ways.",
+        "categories": ["excitation_contraction_coupling"],
+        "keywords": ["cardiac", "ventricular myocyte"],
+        "species": "human",
+        "cell_type": "ventricular myocyte",
+        "reviewed": False,
+        "paper": model_dict()["paper"],
+        "versions": [
+            {
+                "id": "v1",
+                "format": "ode",
+                "sha256": COMPOSED_SHA,
+                "license": "GPL-3.0-only",
+                "file": "v1.ode",
+                "added": date(2026, 12, 1),
+                "composition": {
+                    "time_unit": "ms",
+                    "glue": "v1.glue.ode",
+                    "gotranx": "2.11.0",
+                    "parts": [
+                        {
+                            "name": "ep",
+                            "model": "torord_dyn_cl",
+                            "version": "github-11e463d",
+                            "time_unit": "ms",
+                        },
+                        {
+                            "name": "land",
+                            "model": "land_2017",
+                            "version": "github-6e5a5aa",
+                            "time_unit": "s",
+                            "rename": {"a": "a_land", "h": "h_land", "dLambda": "dLambda_land"},
+                        },
+                    ],
+                },
+                "splits": {
+                    "zeta": {
+                        "description": (
+                            "Land's distortion states cross to EP; the crossbridges stay with "
+                            "mechanics."
+                        ),
+                        "inputs": ["S", "W"],
+                        "outputs": ["Zs", "Zw", "Ta"],
+                    },
+                    "cai": {
+                        "description": (
+                            "Calcium crosses to mechanics, and troponin's flux back to EP."
+                        ),
+                        "inputs": ["cai"],
+                        "outputs": ["Ta", "J_TRPN"],
+                    },
+                    "catrpn": {
+                        "description": "Bound troponin crosses to mechanics; nothing crosses back.",
+                        "inputs": ["CaTRPN"],
+                        "outputs": ["Ta"],
+                    },
+                },
+            }
+        ],
+    }
+
+
+def make_composition(**top_level_overrides: Any) -> Model:
+    data = composition_dict()
+    data.update(top_level_overrides)
+    return parse_model(data, where="test")

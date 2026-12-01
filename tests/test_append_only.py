@@ -1,7 +1,8 @@
 import pytest
-from helpers import CELLML_SHA, run
+from helpers import CELLML_SHA, make_composition, run
 
 from odezoo.maintain.append_only import append_only_problems
+from odezoo.schema import model_to_dict
 
 V0 = {
     "id": "pmr-cb090c9",
@@ -75,7 +76,7 @@ def test_cli_check_against(capsys, checkout, tmp_path):
     assert code == 1 and "beeler_reuter_1977 pmr-cb090c9: sha256 changed" in out
 
 
-@pytest.mark.parametrize("content", ["not json", '{"schema": 2, "models": []}'])
+@pytest.mark.parametrize("content", ["not json", '{"schema": 3, "models": []}'])
 def test_cli_check_against_a_bad_file(capsys, checkout, tmp_path, content):
     old = tmp_path / "old.json"
     old.write_text(content, encoding="utf-8")
@@ -97,4 +98,16 @@ def test_only_licence_and_notes_may_change(field, value):
     changed = {**V1, field: value}
     assert append_only_problems(doc(V0, V1), doc(V0, changed)) == [
         f"beeler_reuter_1977 v1: {field} changed"
+    ]
+
+
+def test_splits_may_change_but_the_composition_may_not():
+    old = {"models": [model_to_dict(make_composition())]}
+    changed = model_to_dict(make_composition())
+    changed["versions"][0]["splits"]["zeta"]["description"] = "another"
+    del changed["versions"][0]["splits"]["catrpn"]
+    assert append_only_problems(old, {"models": [changed]}) == []
+    changed["versions"][0]["composition"]["parts"][1]["rename"]["a"] = "a2"
+    assert append_only_problems(old, {"models": [changed]}) == [
+        "torord_dyn_cl_land_2017 v1: composition changed"
     ]

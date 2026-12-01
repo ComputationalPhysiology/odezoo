@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from helpers import COMMIT, make_model, model_dict
+from helpers import COMMIT, composition_dict, make_composition, make_model, model_dict
 
 from odezoo.errors import RegistryError
 from odezoo.schema import CATEGORIES, Source, model_to_dict, normalize_keyword, parse_model
@@ -113,3 +113,116 @@ def test_licences_that_are_allowed(license):
     d["versions"][0].pop("file")
     d["versions"][0]["license"] = license
     assert parse_model(d, where="x").versions[0].license == license
+
+
+def test_composition_reads_back():
+    m = make_composition()
+    v = m.version("v1")
+    assert v.composition is not None
+    assert (v.composition.time_unit, v.composition.glue, v.composition.gotranx) == (
+        "ms",
+        "v1.glue.ode",
+        "2.11.0",
+    )
+    land = v.composition.parts[1]
+    assert (land.name, land.model, land.version, land.time_unit) == (
+        "land",
+        "land_2017",
+        "github-6e5a5aa",
+        "s",
+    )
+    assert dict(land.rename) == {"a": "a_land", "h": "h_land", "dLambda": "dLambda_land"}
+    assert v.splits["zeta"].inputs == ("S", "W")
+    assert v.splits["zeta"].outputs == ("Zs", "Zw", "Ta")
+    assert parse_model(model_to_dict(m), where="again") == m
+
+
+def test_composition_dict_keys_follow_the_spec_order():
+    v = model_to_dict(make_composition())["versions"][0]
+    assert list(v)[-2:] == ["composition", "splits"]
+    assert list(v["composition"]) == ["time_unit", "glue", "gotranx", "parts"]
+    assert list(v["composition"]["parts"][1]) == ["name", "model", "version", "time_unit", "rename"]
+    assert list(v["splits"]["zeta"]) == ["description", "inputs", "outputs"]
+
+
+@pytest.mark.parametrize(
+    ("change", "field", "words"),
+    [
+        (lambda c: c.update(glue="glue.ode"), "versions[0].composition.glue", "v1.glue.ode"),
+        (lambda c: c.update(time_unit="h"), "versions[0].composition.time_unit", "ms or s"),
+        (lambda c: c.update(parts=c["parts"][:1]), "versions[0].composition.parts", "two parts"),
+        (
+            lambda c: c["parts"][1].update(name="ep"),
+            "versions[0].composition.parts[1].name",
+            "twice",
+        ),
+        (
+            lambda c: c["parts"][0].update(model="ToR"),
+            "versions[0].composition.parts[0].model",
+            "must match",
+        ),
+        (
+            lambda c: c.update(allow_missing=True),
+            "versions[0].composition.allow_missing",
+            "unknown field",
+        ),
+        (lambda c: c.pop("gotranx"), "versions[0].composition.gotranx", "required"),
+    ],
+)
+def test_composition_rules(change, field, words):
+    data = composition_dict()
+    change(data["versions"][0]["composition"])
+    with pytest.raises(RegistryError) as e:
+        parse_model(data, where="test")
+    assert e.value.field == field and words in str(e.value)
+
+
+@pytest.mark.parametrize(
+    ("change", "field", "words"),
+    [
+        (
+            lambda v: v.update(format="cellml", file="v1.cellml"),
+            "versions[0].composition",
+            ".ode",
+        ),
+        (
+            lambda v: v.update(source={"type": "url", "url": "https://x.org/m.ode"}),
+            "versions[0].composition",
+            "no source",
+        ),
+        (
+            lambda v: v["splits"]["zeta"].update(outputs=[]),
+            "versions[0].splits.zeta.outputs",
+            "at least one",
+        ),
+        (
+            lambda v: v["splits"].update(land=v["splits"]["zeta"]),
+            "versions[0].splits.land",
+            "part",
+        ),
+        (
+            lambda v: v["splits"].update({"Bad-Name": v["splits"]["zeta"]}),
+            "versions[0].splits",
+            "must match",
+        ),
+        (
+            lambda v: (v.pop("composition"), v.update(format="cellml", file="v1.cellml")),
+            "versions[0].splits",
+            ".ode",
+        ),
+    ],
+)
+def test_version_rules_for_compositions_and_splits(change, field, words):
+    data = composition_dict()
+    change(data["versions"][0])
+    with pytest.raises(RegistryError) as e:
+        parse_model(data, where="test")
+    assert e.value.field == field and words in str(e.value)
+
+
+def test_splits_are_allowed_on_any_ode_version():
+    data = composition_dict()
+    del data["versions"][0]["composition"]
+    data["versions"][0]["source"] = {"type": "url", "url": "https://x.org/m.ode"}
+    v = parse_model(data, where="test").versions[0]
+    assert v.composition is None and set(v.splits) == {"zeta", "cai", "catrpn"}

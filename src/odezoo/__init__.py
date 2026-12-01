@@ -10,17 +10,20 @@ from .errors import (
     RegistryError,
     VersionNotFound,
 )
-from .schema import Model, Paper, Source, Version
+from .schema import Composition, Model, Paper, Part, Source, Split, Version
 
 __all__ = [
+    "Composition",
     "FetchError",
     "Model",
     "ModelNotFound",
     "OdezooError",
     "OutputExistsError",
     "Paper",
+    "Part",
     "RegistryError",
     "Source",
+    "Split",
     "Version",
     "VersionNotFound",
     "__version__",

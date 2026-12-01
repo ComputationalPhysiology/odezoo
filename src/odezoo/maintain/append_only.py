@@ -17,7 +17,7 @@ from ..errors import RegistryError
 from ..registry import SCHEMA_VERSION
 
 # The fields of a version that may be corrected; every other field is frozen.
-CORRECTABLE = frozenset({"license", "notes"})
+CORRECTABLE = frozenset({"license", "notes", "splits"})
 
 
 def _versions(doc: Mapping[str, Any]) -> dict[str, dict[str, Mapping[str, Any]]]:
@@ -89,9 +89,10 @@ def read_registry_json(path: Path) -> dict[str, Any]:
         doc = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         raise RegistryError(f"{path} cannot be read as a registry.json ({e})") from None
-    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA_VERSION:
+    schema = doc.get("schema") if isinstance(doc, dict) else None
+    if type(schema) is not int or not 1 <= schema <= SCHEMA_VERSION:
         raise RegistryError(
-            f"{path} is not a registry.json of schema {SCHEMA_VERSION}; "
+            f"{path} is not a registry.json of schema 1 to {SCHEMA_VERSION}; "
             "make it with odezoo registry build"
         )
     return doc

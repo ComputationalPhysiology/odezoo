@@ -17,7 +17,7 @@ from .errors import ModelNotFound, RegistryError
 from .schema import GIT_COMMIT, Model, model_to_dict, parse_model
 
 MIRROR_BASE = "https://raw.githubusercontent.com/ComputationalPhysiology/odezoo"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 ENV_VAR = "ODEZOO_REGISTRY"
 
 
@@ -238,12 +238,14 @@ def from_json(data: Mapping[str, Any]) -> Registry:
     Raises
     ------
     RegistryError
-        If the document has another schema version, or a model in it is not valid
+        If the document has a schema version newer than this odezoo reads, or a model in it is
+        not valid
     """
-    if data.get("schema") != SCHEMA_VERSION:
+    schema = data.get("schema")
+    if type(schema) is not int or not 1 <= schema <= SCHEMA_VERSION:
         raise RegistryError(
-            f"registry.json has schema {data.get('schema')!r} and this odezoo reads schema "
-            f"{SCHEMA_VERSION}; install a matching version of odezoo"
+            f"registry.json has schema {data.get('schema')!r} and this odezoo reads schemas "
+            f"1 to {SCHEMA_VERSION}; install a matching version of odezoo"
         )
     models = {}
     for item in data.get("models", []):
