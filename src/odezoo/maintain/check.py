@@ -5,6 +5,7 @@ Each model is checked on its own, so one broken model does not hide problems in 
 
 from __future__ import annotations
 
+import importlib.metadata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,7 +15,7 @@ from xml.etree import ElementTree
 from ..errors import RegistryError
 from ..fetch import sha256_hex
 from ..registry import read_model
-from ..schema import Model
+from ..schema import Model, Version
 
 CELLML_NAMESPACES = (
     "http://www.cellml.org/cellml/1.0#",
@@ -131,6 +132,108 @@ class _Checker:
             return
         self.files(folder, model)
 
+    def composition(self, folder: Path, v: Version) -> None:
+        """Check a composed version: its glue, parts, licence and notices, then composing again
+
+        Parameters
+        ----------
+        folder : Path
+            The model's folder, `models/<id>`
+        v : Version
+            A version with a composition
+        """
+        errors = self.report.errors
+        prefix = f"models/{folder.name}"
+        c = v.composition
+        assert c is not None
+        glue = folder / c.glue
+        if not glue.is_file():
+            errors.append(f"{prefix}/{c.glue}: missing")
+        where = f"{prefix}/model.toml: version {v.id}"
+        found: list[tuple[str, str, bytes]] = []  # (part model, licence, notice) of each part
+        complete = True
+        for part in c.parts:
+            problem = None
+            try:
+                part_model = read_model(self.root / "models" / part.model)
+                part_version = next((p for p in part_model.versions if p.id == part.version), None)
+            except (RegistryError, OSError):
+                part_version = None
+            if part_version is None:
+                problem = "which the registry does not have"
+            elif part_version.file is None:
+                problem = "which has no copy in the checkout, so it cannot be composed again"
+            if problem:
+                complete = False
+                errors.append(
+                    f"{where}'s part {part.name} is {part.model} {part.version}, {problem}"
+                )
+            if part_version is not None:
+                notice = self.root / "models" / part.model / LICENSE_FILE
+                text = notice.read_bytes() if notice.is_file() else b""
+                found.append((part.model, part_version.license, text))
+        licences = sorted({licence for _, licence, _ in found})
+        if len(found) == len(c.parts) and v.license not in licences:
+            errors.append(
+                f"{where} is {v.license}, none of its parts' licences ({', '.join(licences)})"
+            )
+        licence_file = folder / LICENSE_FILE
+        have = licence_file.read_bytes() if licence_file.is_file() else None
+        for model_id, licence, text in found:
+            if licence in NOTICE_LICENSES and (have is None or text not in have):
+                errors.append(
+                    f"{prefix}/{LICENSE_FILE}: lacks the notice of {model_id} ({licence}), "
+                    "which every copy of it must carry"
+                )
+        if complete and glue.is_file() and v.file and (folder / v.file).is_file():
+            self.recompose(folder, v)
+
+    def recompose(self, folder: Path, v: Version) -> None:
+        """Compose a version again and compare, if gotranx (and myokit) are as recorded
+
+        Parameters
+        ----------
+        folder : Path
+            The model's folder, `models/<id>`
+        v : Version
+            A composed version whose parts are kept and whose glue is there
+        """
+        from .compose import GOTRANX_MIN, _major_minor, compose_bytes
+
+        c = v.composition
+        if c is None or self.gotranx() is None:
+            return
+        label = f"models/{folder.name}/{v.file}"
+
+        def installed(name: str) -> str | None:
+            try:
+                return importlib.metadata.version(name)
+            except importlib.metadata.PackageNotFoundError:
+                return None
+
+        gotranx, myokit = installed("gotranx"), installed("myokit")
+        if (
+            gotranx != c.gotranx
+            or (c.myokit is not None and myokit != c.myokit)
+            or _major_minor(gotranx or "") < GOTRANX_MIN
+        ):
+            made = f"gotranx {c.gotranx}" + (f" (myokit {c.myokit})" if c.myokit else "")
+            now = f"gotranx {gotranx}" + (f" (myokit {myokit})" if c.myokit else "")
+            self.report.warnings.append(
+                f"{label}: not composed again: composed by {made}, and {now} is installed"
+            )
+            return
+        try:
+            data = compose_bytes(self.root, folder.name, c, (folder / c.glue).read_bytes())
+        except RegistryError as e:
+            self.report.errors.append(f"{label}: composing again fails ({e})")
+            return
+        if sha256_hex(data) != v.sha256:
+            self.report.errors.append(
+                f"{label}: composing again gives sha256 {sha256_hex(data)}, "
+                f"model.toml says {v.sha256}"
+            )
+
     def files(self, folder: Path, model: Model) -> None:
         """Check the files of a model whose `model.toml` is valid
 
@@ -177,6 +280,12 @@ class _Checker:
                     gotranx.load_ode(path)
                 except Exception as e:  # any failure to load is the finding
                     errors.append(f"{label}: gotranx cannot load it ({type(e).__name__}: {e})")
+            if v.format == "ode" and v.splits and self.gotranx() is not None:
+                from .compose import split_problems
+
+                errors.extend(f"{label}: {line}" for line in split_problems(path, v.splits))
+            if v.composition is not None:
+                self.composition(folder, v)
         notices = sorted(
             {v.license for v in model.versions if v.file and v.license in NOTICE_LICENSES}
         )
@@ -186,6 +295,7 @@ class _Checker:
                 "its copyright notice, so put upstream's licence file here"
             )
         referenced = {"model.toml", LICENSE_FILE, *(v.file for v in model.versions if v.file)}
+        referenced |= {v.composition.glue for v in model.versions if v.composition}
         for path in sorted(folder.iterdir()):
             if path.name not in referenced and not path.name.startswith("."):
                 errors.append(f"{prefix}/{path.name}: not referenced by any version")

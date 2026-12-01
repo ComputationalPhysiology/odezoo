@@ -174,3 +174,122 @@ def test_cli_registry_commands_need_a_checkout(capsys, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     code, _, err = run(capsys, "registry", "check")
     assert code == 1 and "models/" in err
+
+
+# --- Compositions, without gotranx --------------------------------------------------------------
+
+COMPOSED = b"states(x=1)\nparameters(a=1)\ndx_dt = -a*x\n"
+CID = "ep_1_con_1"
+NOTICE = b"Notice of con_1 (MIT):\nMIT notice of con_1\n"
+
+
+def composed_checkout(tmp_path, monkeypatch, *, glue=True, notice=NOTICE, licence="CC-BY-3.0"):
+    """`compose_checkout` plus a hand-written composed model, as `add composition` leaves it"""
+    from datetime import date
+
+    from helpers import compose_checkout
+
+    from odezoo.maintain.toml import dump_model
+    from odezoo.schema import parse_model
+
+    monkeypatch.setitem(sys.modules, "gotranx", None)
+    root = compose_checkout(tmp_path / "reg")
+    data = {
+        "id": CID,
+        "name": "EP + con",
+        "description": "A test composition.",
+        "categories": ["excitation_contraction_coupling"],
+        "keywords": [],
+        "species": "human",
+        "reviewed": False,
+        "versions": [
+            {
+                "id": "v1",
+                "format": "ode",
+                "sha256": sha(COMPOSED),
+                "license": licence,
+                "file": "v1.ode",
+                "added": date(2026, 12, 1),
+                "composition": {
+                    "time_unit": "ms",
+                    "glue": "v1.glue.ode",
+                    "gotranx": "2.11.0",
+                    "parts": [
+                        {"name": "ep", "model": "ep_1", "version": "v1", "time_unit": "ms"},
+                        {"name": "con", "model": "con_1", "version": "v1", "time_unit": "s"},
+                    ],
+                },
+                "splits": {"cai": {"inputs": ["cai"], "outputs": ["Ta"]}},
+            }
+        ],
+    }
+    folder = root / "models" / CID
+    folder.mkdir()
+    (folder / "model.toml").write_text(dump_model(parse_model(data, where="test")))
+    (folder / "v1.ode").write_bytes(COMPOSED)
+    if glue:
+        (folder / "v1.glue.ode").write_bytes(b"glue\n")
+    if notice is not None:
+        (folder / "LICENSE").write_bytes(notice)
+    return root
+
+
+def errors_of(root):
+    return check(root, [CID]).errors
+
+
+def test_composition_glue_missing(tmp_path, monkeypatch):
+    root = composed_checkout(tmp_path, monkeypatch, glue=False)
+    assert errors_of(root) == [f"models/{CID}/v1.glue.ode: missing"]
+
+
+def test_composition_part_not_in_registry(tmp_path, monkeypatch):
+    root = composed_checkout(tmp_path, monkeypatch)
+    import shutil
+
+    shutil.rmtree(root / "models/ep_1")
+    assert (
+        f"models/{CID}/model.toml: version v1's part ep is ep_1 v1, "
+        "which the registry does not have"
+    ) in errors_of(root)
+
+
+def test_composition_part_not_kept(tmp_path, monkeypatch):
+    root = composed_checkout(tmp_path, monkeypatch)
+    from odezoo.maintain.toml import dump_model
+    from odezoo.registry import read_model
+    from odezoo.schema import Source
+
+    folder = root / "models/ep_1"
+    model = read_model(folder)
+    version = replace(model.versions[0], file=None, source=Source(type="url", url="https://x.y/z"))
+    (folder / "model.toml").write_text(dump_model(replace(model, versions=(version,))))
+    (folder / "v1.ode").unlink()
+    assert (
+        f"models/{CID}/model.toml: version v1's part ep is ep_1 v1, which has no copy in the "
+        "checkout, so it cannot be composed again"
+    ) in errors_of(root)
+
+
+def test_composition_licence_is_none_of_its_parts(tmp_path, monkeypatch):
+    root = composed_checkout(tmp_path, monkeypatch, licence="GPL-3.0-only")
+    (root / "LICENSES/GPL-3.0-only.txt").write_text("gpl")
+    assert (
+        f"models/{CID}/model.toml: version v1 is GPL-3.0-only, none of its parts' licences "
+        "(CC-BY-3.0, MIT)"
+    ) in errors_of(root)
+
+
+@pytest.mark.parametrize("notice", [None, b"something else\n"])
+def test_composition_lacks_a_notice(tmp_path, monkeypatch, notice):
+    root = composed_checkout(tmp_path, monkeypatch, notice=notice)
+    assert (
+        f"models/{CID}/LICENSE: lacks the notice of con_1 (MIT), which every copy of it must carry"
+    ) in errors_of(root)
+
+
+def test_valid_composition_has_no_errors(tmp_path, monkeypatch):
+    root = composed_checkout(tmp_path, monkeypatch)
+    r = check(root, [CID])
+    assert r.errors == []
+    assert r.warnings == ["gotranx not installed, so .ode files were not loaded"]

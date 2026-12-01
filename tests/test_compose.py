@@ -245,3 +245,50 @@ def test_command_line_adds_a_composition(capsys, tmp_path):
 
     code, out, err = run(capsys, *args, "--license", "CC-BY-3.0")
     assert (code, out) == (0, "Unchanged ep_1_con_1: the same composition as version v1\n")
+
+
+# --- registry check ---------------------------------------------------------------------------
+
+
+def added(tmp_path):
+    from odezoo.maintain.check import check
+
+    root = compose_checkout(tmp_path / "reg")
+    add(root)
+    return root, check
+
+
+def test_check_passes_on_an_added_composition(tmp_path):
+    root, check = added(tmp_path)
+    r = check(root, [ID])
+    assert r.ok and r.warnings == []
+
+
+def test_check_finds_a_glue_that_composes_otherwise(tmp_path):
+    root, check = added(tmp_path)
+    glue = root / "models" / ID / "v1.glue.ode"
+    text = glue.read_text()
+    digits = [c for c in text if c.isdigit()]
+    assert digits, "the glue holds a number to change"
+    i = text.index(digits[0])
+    glue.write_text(text[:i] + str((int(text[i]) + 1) % 10) + text[i + 1 :])
+    assert any("composing again gives sha256" in e for e in check(root, [ID]).errors)
+
+
+def test_check_skips_composing_under_other_tools(tmp_path):
+    root, check = added(tmp_path)
+    toml = root / "models" / ID / "model.toml"
+    installed = importlib.metadata.version("gotranx")
+    toml.write_text(toml.read_text().replace(f'gotranx = "{installed}"', 'gotranx = "0.0.1"'))
+    r = check(root, [ID])
+    assert r.ok
+    assert any("not composed again: composed by gotranx 0.0.1" in w for w in r.warnings)
+
+
+def test_check_finds_a_broken_split(tmp_path):
+    root, check = added(tmp_path)
+    toml = root / "models" / ID / "model.toml"
+    toml.write_text(
+        toml.read_text() + '\n[versions.splits.broken]\ninputs = ["cai"]\noutputs = ["nope"]\n'
+    )
+    assert any("split broken fails" in e for e in check(root, [ID]).errors)
