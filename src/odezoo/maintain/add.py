@@ -68,6 +68,39 @@ def _check(data: Mapping[str, Any], where: str) -> None:
     parse_model(filled, where=where)
 
 
+def _read(path: Path) -> bytes | None:
+    """Read a file's bytes
+
+    Parameters
+    ----------
+    path : Path
+        The file
+
+    Returns
+    -------
+    bytes | None
+        Its bytes, or None if there is no such file
+    """
+    return path.read_bytes() if path.is_file() else None
+
+
+def _put(folder: Path, files: Mapping[str, bytes | None]) -> None:
+    """Write files into a folder, and remove those whose bytes are None
+
+    Parameters
+    ----------
+    folder : Path
+        The folder
+    files : Mapping[str, bytes | None]
+        The bytes of each file, by name, or None for a file that must not be there
+    """
+    for name, data in files.items():
+        if data is None:
+            (folder / name).unlink(missing_ok=True)
+        else:
+            (folder / name).write_bytes(data)
+
+
 def write_version(
     root: Path,
     model_id: str,
@@ -75,6 +108,7 @@ def write_version(
     data: bytes,
     *,
     new_model: Mapping[str, Any],
+    files: Mapping[str, bytes] | None = None,
     dry_run: bool = False,
 ) -> Outcome:
     """Add `version` to the model `model_id`, making the model from `new_model` if it is not there
@@ -91,6 +125,10 @@ def write_version(
         The version's file, whose sha256 is `version.sha256`
     new_model : Mapping[str, Any]
         The model-level fields of a new model, in `model.toml`'s order, without `versions`
+    files : Mapping[str, bytes], optional
+        Other files to write into the model's folder, by name, before the version's file and
+        `model.toml`, such as a composition's glue file; a file that is there is replaced, and
+        put back as it was if the version does not read back. By default none
     dry_run : bool, optional
         Whether to only say what would happen, by default False
 
@@ -121,6 +159,7 @@ def write_version(
         missing = [key for key in TO_FILL_IN if not model.get(key)]
         if not dry_run:
             folder.mkdir(parents=True)
+            _put(folder, files or {})
             if copy is not None:
                 copy.write_bytes(data)
             toml.write_bytes(dump_dict(model).encode("utf-8"))
@@ -149,6 +188,8 @@ def write_version(
         raise RegistryError(f"{copy.name} already exists in models/{model_id}; move it away first")
 
     separator = b"" if original.endswith(b"\n") else b"\n"
+    others = {name: _read(folder / name) for name in files or {}}
+    _put(folder, files or {})
     if copy is not None:
         copy.write_bytes(data)
     toml.write_bytes(original + separator + b"\n" + version_block(version).encode("utf-8"))
@@ -158,5 +199,6 @@ def write_version(
         toml.write_bytes(original)
         if copy is not None:
             copy.unlink()
+        _put(folder, others)
         raise
     return Outcome(model_id, version.id, "added version")

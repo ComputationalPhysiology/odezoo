@@ -1,0 +1,6 @@
+parameters("inputs", Ca = 0.1, SL = 1.9, dSL = 0.0)
+parameters("con", kon = 10.0, SL0 = 1.9)
+states("con", TRPN = 0.0)
+expressions("con")
+dTRPN_dt = kon*(Ca*(1.0 - TRPN) - TRPN)
+Ta = TRPN*SL/SL0

@@ -15,13 +15,17 @@ dependencies = ["rich>=13"]
 [project.optional-dependencies]
 # griffe: the API reference generator's tests read the source with it.
 test = ["pytest", "pytest-cov", "pytest-socket", "hatchling", "griffe>=2"]
+# `odezoo registry add composition` and `registry check` compose with gotranx's `compose`,
+# which gotranx 2.11 added.
+compose = ["gotranx>=2.11"]
 # What building the site needs; Node 22 comes from the system (see docs.yml).
-# gotranx, scipy, matplotlib, numpy and crossbridge (its calcium transients): for
-# tools/simulate_models.py, which simulates every model for the site.
+# odezoo[compose] (gotranx), scipy, matplotlib, numpy and crossbridge (its calcium transients):
+# for tools/simulate_models.py, which simulates every model for the site, compositions too, and
+# for the tests of composing, which run in the docs job.
 docs = [
   "griffe>=2",
   "mystmd>=1.13,<2",
-  "gotranx>=2.9",
+  "odezoo[compose]",
   "scipy",
   "matplotlib",
   "numpy",
