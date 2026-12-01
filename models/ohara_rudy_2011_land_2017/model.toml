@@ -1,0 +1,58 @@
+id = "ohara_rudy_2011_land_2017"
+name = "O'Hara-Rudy 2011 (ORd) + Land 2017, coupled both ways"
+description = "O'Hara-Rudy 2011 (ORd) and Land 2017, coupled both ways as in Margara et al. (2021). ORd's cytosolic calcium `cai` drives Land's troponin, which replaces ORd's own troponin buffer, and the troponin flux `J_TRPN` enters ORd's calcium balance. Margara et al.'s calibration of Land's parameters is not applied: set it where the model is used. A tissue model sets two new parameters, the fibre stretch `lmbda` (1 at rest) and its rate `dLambda` (in 1/ms). `Ta` is the active tension in kPa. Land's `a`, `h` and `dLambda` are renamed `a_land`, `h_land` and `dLambda_land`. The `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
+categories = ["excitation_contraction_coupling"]
+keywords = ["active tension", "epicardial", "midmyocardial"]
+species = "human"
+cell_type = "ventricular myocyte, endocardial"
+reviewed = false
+
+[paper]
+title = "In-silico human electro-mechanical ventricular modelling and simulation for drug-induced pro-arrhythmia and inotropic risk assessment"
+authors = ["Margara F", "Wang ZJ", "Levrero-Florencio F", "Santiago A", "Vázquez M", "Bueno-Orovio A", "Rodriguez B"]
+journal = "Prog Biophys Mol Biol"
+year = 2021
+doi = "10.1016/j.pbiomolbio.2020.06.007"
+pubmed = 32710902
+
+[[versions]]
+id = "v1"
+format = "ode"
+sha256 = "7c665c3b1ba089b695a37334d1b904e778170bbefd51acd78b70ad7f4f00b7e2"
+license = "CC-BY-3.0"
+file = "v1.ode"
+added = 2026-12-01
+
+[versions.composition]
+time_unit = "ms"
+glue = "v1.glue.ode"
+gotranx = "2.11.0"
+myokit = "1.39.2"
+
+[[versions.composition.parts]]
+name = "ep"
+model = "ohara_rudy_2011"
+version = "pmr-e65b98c"
+time_unit = "ms"
+
+[[versions.composition.parts]]
+name = "land"
+model = "land_2017"
+version = "github-6e5a5aa"
+time_unit = "s"
+rename = { a = "a_land", h = "h_land", dLambda = "dLambda_land" }
+
+[versions.splits.zeta]
+description = "Land's distortion states cross to EP; the crossbridges stay with mechanics."
+inputs = ["S", "W"]
+outputs = ["Zs", "Zw", "Ta"]
+
+[versions.splits.cai]
+description = "Calcium crosses to mechanics, and troponin's flux back to EP."
+inputs = ["cai"]
+outputs = ["Ta", "J_TRPN"]
+
+[versions.splits.catrpn]
+description = "Bound troponin crosses to mechanics; nothing crosses back."
+inputs = ["CaTRPN"]
+outputs = ["Ta"]
