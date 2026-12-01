@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { FACETS, facetCounts, matches, status } from "./search.mjs";
+import { FACETS, describe, facetCounts, matches, status } from "./search.mjs";
 
 // Three models like tests/search_models.py
 const br = {
@@ -72,4 +72,11 @@ test("a search that could not load says so, and the filters still work", () => {
     status({ shown: 5, total: 41, text: "noble", search: "failed" }),
     "The text search could not be loaded; the filters still work. 5 of 41 models",
   );
+});
+
+test("a model without a year is listed without the text null", () => {
+  const composed = { id: "ep_con", name: "EP and con", url: "/ep-con", year: null, formats: ["ode"] };
+  assert.doesNotMatch(describe(composed), /null|undefined/);
+  assert.equal(describe(composed), "ode · ep_con");
+  assert.equal(describe({ ...composed, year: 2020 }), "2020 · ode · ep_con");
 });

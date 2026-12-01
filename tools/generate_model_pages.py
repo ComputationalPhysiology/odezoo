@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -26,10 +27,11 @@ from typing import Any
 
 from odezoo.fetch import mirror_url
 from odezoo.registry import Registry, from_json
-from odezoo.schema import Model, Paper
+from odezoo.schema import Model, Paper, Version
 
 # BibTeX's special characters, escaped in titles and journals
 BIBTEX_SPECIAL = str.maketrans({c: f"\\{c}" for c in "&%$#_{}"})
+MODELS = Path(__file__).resolve().parents[1] / "models"
 SOURCE_NAMES = {"pmr": "PMR", "github": "GitHub", "zenodo": "Zenodo", "url": "upstream"}
 
 
@@ -116,10 +118,11 @@ def bibtex(registry: Registry) -> str:
     """
     entries: dict[str, str] = {}
     for model in sorted(registry.models.values(), key=lambda m: m.id):
-        for n, paper in enumerate((model.paper, *model.references)):
+        papers = ((model.paper,) if model.paper else ()) + tuple(model.references)
+        for n, paper in enumerate(papers):
             if not paper.doi or paper.doi.lower() in entries:
                 continue
-            key = model.id if n == 0 else f"{model.id}_ref{n}"
+            key = model.id if n == 0 and model.paper else f"{model.id}_ref{n}"
             authors = " and ".join(_bibtex_author(a) for a in paper.authors)
             entries[paper.doi.lower()] = "\n".join(
                 [
@@ -167,12 +170,24 @@ def _details(model: Model, registry: Registry) -> list[str]:
         One markdown list item per detail
     """
     paper = model.paper
-    rows = [("Paper", _linked_citation(paper))]
-    if paper.doi:
-        rows.append(("DOI", f"`{paper.doi}`"))
-    if paper.pubmed:
-        url = f"https://pubmed.ncbi.nlm.nih.gov/{paper.pubmed}/"
-        rows.append(("PubMed", f"[{paper.pubmed}]({url})"))
+    rows: list[tuple[str, str]] = []
+    if paper:
+        rows.append(("Paper", _linked_citation(paper)))
+        if paper.doi:
+            rows.append(("DOI", f"`{paper.doi}`"))
+        if paper.pubmed:
+            url = f"https://pubmed.ncbi.nlm.nih.gov/{paper.pubmed}/"
+            rows.append(("PubMed", f"[{paper.pubmed}]({url})"))
+    else:
+        parts = {
+            (p.model, p.version): f"[{p.model}](./{p.model}.md) `{p.version}`"
+            for v in model.versions
+            if v.composition
+            for p in v.composition.parts
+        }
+        rows.append(
+            ("Composed from", " and ".join(parts.values()) + "; their pages cite their papers")
+        )
     for ref in model.references:
         note = f" ({ref.note})" if ref.note else ""
         rows.append(("Reference", _linked_citation(ref) + note))
@@ -232,8 +247,107 @@ def _versions(model: Model, registry: Registry) -> list[str]:
     return lines
 
 
+def _fence(text: str) -> str:
+    """Choose a code fence longer than any run of backticks in a text
+
+    Parameters
+    ----------
+    text : str
+        The text to fence
+
+    Returns
+    -------
+    str
+        At least three backticks
+    """
+    longest = max((len(run) for run in re.findall("`+", text)), default=0)
+    return "`" * max(3, longest + 1)
+
+
+def _how_composed(
+    model: Model, version: Version, registry: Registry, models_dir: Path | None
+) -> list[str]:
+    """Write the section that shows how a version was composed
+
+    Parameters
+    ----------
+    model : Model
+        The model
+    version : Version
+        A version with a composition
+    registry : Registry
+        The registry, for its commit
+    models_dir : Path | None
+        The checkout's `models` folder, which holds the glue file
+
+    Returns
+    -------
+    list[str]
+        The section's lines
+    """
+    comp = version.composition
+    assert comp is not None
+    lines = [f"## How `{version.id}` was composed", ""]
+    headers = ["Part", "Model", "Version", "Time unit", "Renamed"]
+    lines += ["| " + " | ".join(headers) + " |", "|" + "|".join([" --- "] * len(headers)) + "|"]
+    for p in comp.parts:
+        renamed = ", ".join(f"`{a}` → `{b}`" for a, b in p.rename.items())
+        cells = [f"`{p.name}`", f"[{p.model}](./{p.model}.md)", f"`{p.version}`", p.time_unit]
+        lines.append("| " + " | ".join([*cells, renamed]) + " |")
+    myokit = f" (myokit {comp.myokit})" if comp.myokit else ""
+    glue = comp.glue
+    if registry.commit:
+        glue = f"[{glue}]({registry.mirror_base}/{registry.commit}/models/{model.id}/{glue})"
+    lines += ["", f"Composed in {comp.time_unit} by gotranx {comp.gotranx}{myokit} from this glue "
+              f"file, {glue}:", ""]  # fmt: skip
+    path = models_dir / model.id / comp.glue if models_dir else None
+    if path is not None and path.is_file():
+        text = path.read_text(encoding="utf-8")
+        fence = _fence(text)
+        lines += [f"{fence}", text.rstrip("\n"), fence]
+    else:
+        lines += ["The glue file is not in this checkout."]
+    return [*lines, ""]
+
+
+def composition_section(model: Model, registry: Registry, models_dir: Path | None) -> list[str]:
+    """Write the sections that show how a model's versions were composed and split
+
+    Parameters
+    ----------
+    model : Model
+        The model
+    registry : Registry
+        The registry
+    models_dir : Path | None
+        The checkout's `models` folder, or `None` when there is none
+
+    Returns
+    -------
+    list[str]
+        The lines: per composed version its recipe, and per version with splits a table of them
+    """
+    lines: list[str] = []
+    for v in model.versions:
+        if v.composition:
+            lines += _how_composed(model, v, registry, models_dir)
+        if v.splits:
+            headers = ["Split", "Inputs", "Outputs", "What crosses"]
+            lines += [f"## Splits of `{v.id}`", ""]
+            lines += ["| " + " | ".join(headers) + " |", "|" + "|".join([" --- "] * 4) + "|"]
+            for name, split in v.splits.items():
+                cells = [name, ", ".join(split.inputs), ", ".join(split.outputs)]
+                cells.append(split.description or "")
+                lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+            lines.append("")
+    return lines
+
+
 def model_page(
-    model: Model, registry: Registry, status: dict[str, dict[str, Any]] | None = None
+    model: Model,
+    registry: Registry,
+    status: dict[str, dict[str, Any]] | None = None,
+    models_dir: Path | None = None,
 ) -> str:
     """Write one model's page
 
@@ -246,6 +360,8 @@ def model_page(
     status : dict[str, dict[str, Any]] | None, optional
         Every model's simulation outcome, by id, as `read_status` gives it, by default `None`:
         the simulation did not run
+    models_dir : Path | None, optional
+        The checkout's `models` folder, for a composition's glue file, by default `None`
 
     Returns
     -------
@@ -256,6 +372,7 @@ def model_page(
     if model.description:
         lines += [model.description, ""]
     lines += [*_details(model, registry), "", "## Versions", "", *_versions(model, registry), ""]
+    lines += [*composition_section(model, registry, models_dir)]
     lines += ["## Fetch it", ""]
     for v in model.versions:
         lines += ["```", f"odezoo fetch {model.id} --version {v.id}", "```", ""]
@@ -271,6 +388,10 @@ DRIVEN_BY = {
         "every beat, and `SL` held at the file's default"
     ),
     "cardiovascular_circulation": "on its default parameters, with no input",
+    "excitation_contraction_coupling": (
+        "with the electrophysiology model's own stimulus, at a fixed sarcomere length "
+        "(`lmbda` 1, `dLambda` 0)"
+    ),
 }
 STATUS_ORDER = {"failed": 0, "timeout": 1, "ok": 2}
 NOT_RUN = "The simulation did not run in this build."
@@ -421,8 +542,8 @@ def search_data(registry: Registry, base_url: str) -> list[dict[str, Any]]:
             "id": m.id,
             "name": m.name,
             "url": f"{base_url}/{slug(m.id)}",
-            "year": m.paper.year,
-            "authors": list(m.paper.authors),
+            "year": m.paper.year if m.paper else None,
+            "authors": list(m.paper.authors) if m.paper else [],
             "family": m.family,
             "keywords": list(m.keywords),
             "categories": list(m.categories),
@@ -469,7 +590,11 @@ def search_page(registry: Registry, base_url: str) -> str:
 
 
 def write_pages(
-    registry_json: Path, docs: Path, base_url: str, simulations: Path | None = None
+    registry_json: Path,
+    docs: Path,
+    base_url: str,
+    simulations: Path | None = None,
+    models_dir: Path | None = MODELS,
 ) -> list[Path]:
     """Write every model's page, the search and simulations pages, and `references.bib`
 
@@ -484,6 +609,8 @@ def write_pages(
     simulations : Path | None, optional
         The folder `tools/simulate_models.py` wrote, by default `None`: the pages then say that
         the simulation did not run
+    models_dir : Path | None, optional
+        The checkout's `models` folder, which holds the glue files, by default `MODELS`
 
     Returns
     -------
@@ -503,7 +630,7 @@ def write_pages(
     written = []
     for model_id in sorted(registry.models):
         page = folder / f"{model_id}.md"
-        text = model_page(registry.models[model_id], registry, status)
+        text = model_page(registry.models[model_id], registry, status, models_dir)
         page.write_text(text, encoding="utf-8")
         written.append(page)
     search = docs / "search.md"

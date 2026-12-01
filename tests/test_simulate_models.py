@@ -18,7 +18,8 @@ pytest.importorskip("crossbridge", reason="the calcium transients come from cros
 
 import numpy as np  # noqa: E402
 
-from odezoo.registry import build  # noqa: E402
+from odezoo.maintain.compose import add_composition, read_recipe  # noqa: E402
+from odezoo.registry import build, load_checkout  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
     "simulate_models", REPO / "tools" / "simulate_models.py"
@@ -230,3 +231,45 @@ def test_run_all_writes_the_status_as_it_goes(tmp_path):
     sim.run_all([job(tmp_path, "decay")], tmp_path, timeout=60, workers=1, status=status)
     data = json.loads(status.read_text(encoding="utf-8"))
     assert data["models"]["decay"]["status"] == "ok"
+
+
+def test_load_reads_the_time_unit_of_a_composition():
+    assert sim.load(DATA / "decay.ode", "ms")[1] == 1e-3
+    assert sim.load(DATA / "decay.ode")[1] == 1.0
+
+
+def test_panels_of_a_composition():
+    t = np.linspace(0, 1, 5)
+    trace = sim.Trace(t=t, values={"v": t, "cai": t, "Ta": t})
+    chosen = sim.panels(trace, "excitation_contraction_coupling")
+    assert [title for title, _ in chosen] == ["Membrane voltage", "Cytosolic Ca", "Active tension"]
+
+
+def _composed_checkout(tmp_path):
+    root = helpers.compose_checkout(tmp_path / "checkout")
+    add_composition(
+        root,
+        "ep_1_con_1",
+        read_recipe(root / "recipe.toml"),
+        license="CC-BY-3.0",
+        name="EP + con",
+        description="A test composition.",
+    )
+    return root
+
+
+def test_jobs_take_the_time_unit_of_a_composition(tmp_path):
+    root = _composed_checkout(tmp_path)
+    found = {j.id: j for j in sim.jobs(load_checkout(root), root / "models")}
+    assert found["ep_1_con_1"].time_unit == "ms"
+    assert found["ep_1"].time_unit is None and found["con_1"].time_unit is None
+
+
+def test_composition_simulates(tmp_path):
+    root = _composed_checkout(tmp_path)
+    found = {j.id: j for j in sim.jobs(load_checkout(root), root / "models")}
+    out = tmp_path / "out"
+    out.mkdir()
+    outcome = sim.run_one(found["ep_1_con_1"], out)
+    assert outcome.status == "ok", outcome.error
+    assert (out / "ep_1_con_1.png").exists()
