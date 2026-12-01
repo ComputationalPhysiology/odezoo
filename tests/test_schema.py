@@ -226,3 +226,27 @@ def test_splits_are_allowed_on_any_ode_version():
     data["versions"][0]["source"] = {"type": "url", "url": "https://x.org/m.ode"}
     v = parse_model(data, where="test").versions[0]
     assert v.composition is None and set(v.splits) == {"zeta", "cai", "catrpn"}
+
+
+def test_composition_may_leave_out_the_paper():
+    data = composition_dict()
+    del data["paper"]
+    assert parse_model(data, where="test").paper is None
+
+
+def test_paper_is_required_unless_every_version_is_a_composition():
+    data = composition_dict()
+    del data["paper"]
+    plain = model_dict()["versions"][0]
+    data["versions"].append({**plain, "id": "v2", "sha256": "b" * 64, "file": "v2.cellml"})
+    with pytest.raises(RegistryError) as e:
+        parse_model(data, where="test")
+    assert e.value.field == "paper" and "unless every version is a composition" in str(e.value)
+
+
+def test_composition_needs_a_description():
+    data = composition_dict()
+    del data["description"]
+    with pytest.raises(RegistryError) as e:
+        parse_model(data, where="test")
+    assert e.value.field == "description" and "composed" in str(e.value)

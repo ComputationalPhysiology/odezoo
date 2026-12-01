@@ -364,8 +364,8 @@ class Model:
         Categories from `CATEGORIES`, PMR's top-level ones
     reviewed : bool
         True once a maintainer has run the model and compared it with the paper
-    paper : Paper
-        The paper that describes the model
+    paper : Paper | None
+        The paper that describes the model; None for a model whose versions are all compositions
     versions : tuple[Version, ...]
         Every version, oldest first
     family : str | None
@@ -388,7 +388,7 @@ class Model:
     name: str
     categories: tuple[str, ...]
     reviewed: bool
-    paper: Paper
+    paper: Paper | None
     versions: tuple[Version, ...]
     family: str | None = None
     description: str | None = None
@@ -1130,15 +1130,20 @@ def parse_model(data: Mapping[str, Any], *, where: str) -> Model:
     if species is not None and species != species.lower():
         raise f.error("species", "must be lowercase")
 
-    paper_fields = f.table("paper", required=True)
-    assert paper_fields is not None
-    paper = _paper(paper_fields, with_note=False)
+    paper_fields = f.table("paper")
+    paper = None if paper_fields is None else _paper(paper_fields, with_note=False)
     references = tuple(_paper(t, with_note=True) for t in f.tables("references"))
 
     version_tables = f.tables("versions")
     if not version_tables:
         raise f.error("versions", "needs at least one version")
     versions = tuple(_version(t) for t in version_tables)
+    composed = [v for v in versions if v.composition is not None]
+    if paper is None and len(composed) < len(versions):
+        raise f.error("paper", "is required, unless every version is a composition")
+    description = f.string("description")
+    if composed and description is None:
+        raise f.error("description", "is required for a composed model")
     ids = [v.id for v in versions]
     hashes = [v.sha256 for v in versions]
     for i, v in enumerate(versions):
@@ -1163,7 +1168,7 @@ def parse_model(data: Mapping[str, Any], *, where: str) -> Model:
         paper=paper,
         versions=versions,
         family=family,
-        description=f.string("description"),
+        description=description,
         keywords=keywords,
         species=species,
         cell_type=f.string("cell_type"),
@@ -1349,7 +1354,7 @@ def model_to_dict(model: Model) -> dict[str, Any]:
             "cell_type": model.cell_type,
             "reviewed": model.reviewed,
             "default_version": model.default_version,
-            "paper": _paper_to_dict(model.paper),
+            "paper": None if model.paper is None else _paper_to_dict(model.paper),
             "references": [_paper_to_dict(p) for p in model.references],
             "versions": [version_to_dict(v) for v in model.versions],
         }

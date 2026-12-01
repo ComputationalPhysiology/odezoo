@@ -117,7 +117,7 @@ def print_models(models: Sequence[Model], out: Console, *, pager: bool = True) -
         table.add_row(
             Text(m.id),
             Text(m.name),
-            str(m.paper.year),
+            str(m.paper.year) if m.paper else "",
             ", ".join(m.formats),
             ", ".join(m.categories),
         )
@@ -169,11 +169,12 @@ def print_model(model: Model, out: Console, *, family: Sequence[str] = ()) -> No
     if model.family:
         others = f" (also {', '.join(family)})" if family else ""
         rows.append(("Family", Text(model.family + others)))
-    rows.append(("Paper", Text(_citation(model.paper))))
-    if model.paper.doi:
-        rows.append(("DOI", _link(f"https://doi.org/{model.paper.doi}")))
-    if model.paper.pubmed:
-        rows.append(("PubMed", _link(f"https://pubmed.ncbi.nlm.nih.gov/{model.paper.pubmed}/")))
+    if model.paper:
+        rows.append(("Paper", Text(_citation(model.paper))))
+        if model.paper.doi:
+            rows.append(("DOI", _link(f"https://doi.org/{model.paper.doi}")))
+        if model.paper.pubmed:
+            rows.append(("PubMed", _link(f"https://pubmed.ncbi.nlm.nih.gov/{model.paper.pubmed}/")))
     for ref in model.references:
         note = f" ({ref.note})" if ref.note else ""
         rows.append(("Reference", Text(_citation(ref) + note)))
@@ -218,6 +219,40 @@ def print_model(model: Model, out: Console, *, family: Sequence[str] = ()) -> No
         cells.append(_link(v.source.page_url()) if v.source else "this repository")
         versions.add_row(*cells)
     out.print(versions)
+
+    for v in model.versions:
+        comp = v.composition
+        if comp is not None:
+            table = Table(title=f"Composition of {v.id}", title_justify="left")
+            for column in ["Part", "Model", "Version", "Time unit", "Renamed"]:
+                table.add_column(column)
+            for part in comp.parts:
+                renamed = ", ".join(f"{old} \u2192 {new}" for old, new in part.rename.items())
+                table.add_row(
+                    Text(part.name),
+                    Text(part.model),
+                    Text(part.version),
+                    part.time_unit,
+                    Text(renamed),
+                )
+            out.print(table)
+            myokit = f" (myokit {comp.myokit})" if comp.myokit else ""
+            out.print(
+                Text(f"Glue {comp.glue}; composed in {comp.time_unit} by gotranx {comp.gotranx}")
+                + Text(myokit)
+            )
+        if v.splits:
+            splits = Table(title=f"Splits of {v.id}", title_justify="left")
+            for column in ["Split", "Inputs", "Outputs", "Description"]:
+                splits.add_column(column)
+            for name, split in v.splits.items():
+                splits.add_row(
+                    Text(name),
+                    Text(", ".join(split.inputs)),
+                    Text(", ".join(split.outputs)),
+                    Text(split.description or ""),
+                )
+            out.print(splits)
 
 
 def print_fetched(model_id: str, path: Path, out: Console) -> None:

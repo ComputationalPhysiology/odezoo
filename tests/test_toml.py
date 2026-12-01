@@ -57,7 +57,7 @@ def test_composition_is_written_as_the_spec_shows():
 
 
 def test_composed_version_block_appends_to_a_model_toml():
-    first = dump_model(make_model())
+    first = dump_model(replace(make_model(), description="Needed once a version is composed."))
     base = make_composition().versions[0]
     second = replace(
         base,
