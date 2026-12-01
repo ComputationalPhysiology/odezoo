@@ -59,6 +59,9 @@ model as ok, failed (with the stage and the error) or timed out, and each model'
 result. Not every registry file loads ([gotchas.md](gotchas.md)): leave a failing model out of the
 candidates, or name it with the failure and an alternative.
 
+For a coupled EP and contraction model, look in the category `excitation_contraction_coupling`;
+each version lists its splits.
+
 ## What "reviewed" means
 
 `reviewed = true` means someone has run the model and compared it with its paper. It does not mean

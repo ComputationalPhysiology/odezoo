@@ -37,6 +37,11 @@ import gotranx
 ode = gotranx.load_ode(odezoo.get(model_id, format="ode"))
 ```
 
+A composed model's version has `Version.composition`, how its file was made from other models
+(`Composition` of `Part`s), and `Version.splits`, a mapping from a split's name to a `Split` with
+its `inputs`, `outputs` and `description`; [Composed models](compositions.md) says what they
+hold. Both are `None` or empty otherwise.
+
 Every function takes `registry=` to use a checkout of the repository instead of the bundled
 registry. Errors a user can cause are subclasses of `odezoo.OdezooError`, whose messages say what
 to do: `ModelNotFound` (with suggestions), `VersionNotFound`, `FetchError` (listing every place

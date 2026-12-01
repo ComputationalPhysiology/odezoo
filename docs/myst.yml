@@ -28,6 +28,7 @@ project:
         - file: api/odezoo.schema.md
         - file: api/odezoo.errors.md
     - file: adding-a-model.md
+    - file: compositions.md
     # One page per model, written at build time by `tools/generate_model_pages.py`. A glob,
     # so this file never changes when models are added; the docs job counts the pages instead.
     - title: Models

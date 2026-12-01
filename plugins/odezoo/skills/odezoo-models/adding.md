@@ -63,6 +63,20 @@ odezoo --registry . registry add version ID FILE --derived-from V --notes "what 
 It gets the next id (`v1`, `v2`, ...) and takes the licence of `--derived-from` unless `--license`
 is given.
 
+## A composed model
+
+Two registry models, such as a cell model and a contraction model, coupled by a gotranx glue file
+(needs `pip install 'odezoo[compose]'`):
+
+```bash
+odezoo --registry . registry add composition ID RECIPE --license SPDX --name TEXT --description TEXT
+```
+
+The recipe is TOML: `time_unit`, `glue` (path, relative to the recipe), `[[parts]]` (`name`,
+`model`, `version`, `time_unit`, `rename`) and optional `[splits.<name>]` (`description`,
+`inputs`, `outputs`). `--license` is one of the parts'. The repository's `docs/compositions.md`
+explains the rest.
+
 ## Licences
 
 A copy of the file is kept in `models/<id>/` only under a licence that allows redistribution
