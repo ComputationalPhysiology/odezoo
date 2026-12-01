@@ -1,7 +1,7 @@
 import tomllib
 from dataclasses import replace
 
-from helpers import make_model
+from helpers import make_composition, make_model
 
 from odezoo.maintain.toml import dump_dict, dump_model, version_block
 from odezoo.schema import model_to_dict, parse_model
@@ -41,3 +41,29 @@ def test_dump_dict_matches_dump_model():
 def test_dump_dict_writes_a_model_still_to_fill_in():
     text = dump_dict({"id": "m", "name": "m", "categories": [], "reviewed": False})
     assert text == 'id = "m"\nname = "m"\ncategories = []\nreviewed = false\n'
+
+
+def test_composition_is_written_as_the_spec_shows():
+    text = dump_model(make_composition())
+    assert parse_model(tomllib.loads(text), where="t") == make_composition()
+    for line in [
+        "[versions.composition]",
+        "[[versions.composition.parts]]",
+        'rename = { a = "a_land", h = "h_land", dLambda = "dLambda_land" }',
+        "[versions.splits.zeta]",
+        'inputs = ["S", "W"]',
+    ]:
+        assert line in text.splitlines()
+
+
+def test_composed_version_block_appends_to_a_model_toml():
+    first = dump_model(make_model())
+    base = make_composition().versions[0]
+    second = replace(
+        base,
+        id="v2",
+        file="v2.ode",
+        composition=replace(base.composition, glue="v2.glue.ode"),
+    )
+    text = first + "\n" + version_block(second)
+    assert parse_model(tomllib.loads(text), where="t").version("v2") == second
