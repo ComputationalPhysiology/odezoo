@@ -321,7 +321,7 @@ def compose_bytes(root: Path, model_id: str, composition: Composition, glue: byt
     ------
     RegistryError
         If a part is not kept in the checkout, or gotranx cannot compose it, with every message
-        gotranx gives
+        gotranx gives (the first line of any other error)
     """
     import gotranx
     from gotranx.exceptions import CompositionError
@@ -344,9 +344,12 @@ def compose_bytes(root: Path, model_id: str, composition: Composition, glue: byt
         with _quiet_gotranx():
             try:
                 ode = gotranx.compose(recipe, base_dir=tree, remove_singularities=False)
+                ode.save(out)
             except CompositionError as e:
                 raise RegistryError(f"gotranx cannot compose it: {'; '.join(e.messages)}") from None
-            ode.save(out)
+            except Exception as e:  # whatever gotranx raises is a finding, not a crash
+                lines = str(e).splitlines() or [type(e).__name__]
+                raise RegistryError(f"gotranx cannot compose it: {lines[0]}") from None
         return out.read_bytes().replace(b"\r\n", b"\n")
 
 
@@ -363,13 +366,18 @@ def split_problems(ode_file: Path, splits: Mapping[str, Split]) -> list[str]:
     Returns
     -------
     list[str]
-        One line per split that fails, `split <name> fails (<the error's first line>)`
+        One line per split that fails, `split <name> fails (<the error's first line>)`, or the
+        single line `cannot be loaded (<the error's first line>)` if the file does not load
     """
     import gotranx
 
     problems = []
     with _quiet_gotranx():
-        ode = gotranx.load_ode(ode_file)
+        try:
+            ode = gotranx.load_ode(ode_file)
+        except Exception as e:  # any failure to load is the finding
+            lines = str(e).splitlines() or [type(e).__name__]
+            return [f"cannot be loaded ({lines[0]})"]
         for name, split in splits.items():
             try:
                 ode.split(name, inputs=split.inputs, outputs=split.outputs)

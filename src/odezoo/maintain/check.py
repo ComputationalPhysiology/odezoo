@@ -280,10 +280,11 @@ class _Checker:
                     gotranx.load_ode(path)
                 except Exception as e:  # any failure to load is the finding
                     errors.append(f"{label}: gotranx cannot load it ({type(e).__name__}: {e})")
-            if v.format == "ode" and v.splits and self.gotranx() is not None:
-                from .compose import split_problems
+                else:
+                    if v.splits:
+                        from .compose import split_problems
 
-                errors.extend(f"{label}: {line}" for line in split_problems(path, v.splits))
+                        errors.extend(f"{label}: {line}" for line in split_problems(path, v.splits))
             if v.composition is not None:
                 self.composition(folder, v)
         notices = sorted(

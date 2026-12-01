@@ -292,3 +292,47 @@ def test_check_finds_a_broken_split(tmp_path):
         toml.read_text() + '\n[versions.splits.broken]\ninputs = ["cai"]\noutputs = ["nope"]\n'
     )
     assert any("split broken fails" in e for e in check(root, [ID]).errors)
+
+
+def set_sha(path, old, data):
+    """Replace `old` in a model.toml by the sha256 of `data`"""
+    path.write_text(path.read_text().replace(old, hashlib.sha256(data).hexdigest()))
+
+
+def test_check_reports_an_unreadable_composed_file_once(tmp_path):
+    root, check = added(tmp_path)
+    folder = root / "models" / ID
+    old = read_model(folder).versions[0].sha256
+    broken = b"this is ( not an ode file\n"
+    (folder / "v1.ode").write_bytes(broken)
+    set_sha(folder / "model.toml", old, broken)
+    errors = [e for e in check(root).errors if "v1.ode" in e and ID in e]
+    assert len([e for e in errors if "cannot be loaded" in e or "cannot load it" in e]) == 1
+    assert not any("split" in e for e in errors)
+    # the other models are still checked
+    assert check(root).checked == 3
+
+
+def test_split_problems_returns_a_line_for_an_unreadable_file(tmp_path):
+    bad = tmp_path / "bad.ode"
+    bad.write_bytes(b"this is ( not an ode file\n")
+    (line,) = split_problems(bad, {"s": Split(inputs=("a",), outputs=("b",))})
+    assert line.startswith("cannot be loaded (")
+
+
+def test_compose_failures_that_are_not_composition_errors_are_findings(tmp_path):
+    root, check = added(tmp_path)
+    part = root / "models/ep_1"
+    old = read_model(part).versions[0].sha256
+    broken = b"this is ( not an ode file\n"
+    (part / "v1.ode").write_bytes(broken)
+    set_sha(part / "model.toml", old, broken)
+    errors = check(root, [ID]).errors
+    assert any("composing again fails (gotranx cannot compose it" in e for e in errors)
+    with pytest.raises(RegistryError, match="gotranx cannot compose it"):
+        add_composition(
+            root,
+            "ep_1_con_1_b",
+            read_recipe(root / "recipe.toml"),
+            **{**NEW, "today": TODAY},
+        )
