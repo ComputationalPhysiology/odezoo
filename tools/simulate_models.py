@@ -384,10 +384,11 @@ def panels(trace: Trace, category: str) -> list[tuple[str, list[str]]]:
     Returns
     -------
     list[tuple[str, list[str]]]
-        Per panel, its title and the names it plots. A panel whose variables the model lacks is
-        left out; one panel of the first four states is added when the category's main variable
-        (voltage, tension) is missing or no panel is left. The panel `PV_LOOP`
-        plots its second name against its first.
+        Per panel, its title and the names it plots, matched regardless of case, but a name as
+        written before one that differs from it only in case. A panel whose variables the model
+        lacks is left out; one panel of the first four states is added when the category's main
+        variable (voltage, tension) is missing or no panel is left. The panel `PV_LOOP` plots its
+        second name against its first.
     """
     lower = {name.lower(): name for name in trace.values}
     chosen: list[tuple[str, list[str]]] = []
@@ -399,7 +400,15 @@ def panels(trace: Trace, category: str) -> list[tuple[str, list[str]]]:
             chosen.append(("Pressures", pressures))
     expected = _PANELS.get(category, [])
     for title, candidates in expected:
-        found = next((lower[c.lower()] for c in candidates if c.lower() in lower), None)
+        # A name as written comes first: O'Hara-Rudy's `ta` (Ito) is not Land's `Ta`.
+        found = next(
+            (
+                c if c in trace.values else lower[c.lower()]
+                for c in candidates
+                if c.lower() in lower
+            ),
+            None,
+        )
         if found is not None:
             chosen.append((title, [found]))
     # Without its main variable (a voltage not called V, a tension not called Ta), a model's

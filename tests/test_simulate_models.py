@@ -245,6 +245,15 @@ def test_panels_of_a_composition():
     assert [title for title, _ in chosen] == ["Membrane voltage", "Cytosolic Ca", "Active tension"]
 
 
+def test_panels_prefer_the_exact_name():
+    # O'Hara-Rudy and ToR-ORd have `ta`, the time constant of Ito's gate a, beside Land's `Ta`.
+    t = np.linspace(0, 1, 5)
+    trace = sim.Trace(t=t, values={"v": t, "cai": t, "Ta": t, "ta": t})
+    chosen = sim.panels(trace, "excitation_contraction_coupling")
+    assert chosen[-1] == ("Active tension", ["Ta"])
+    assert chosen[0] == ("Membrane voltage", ["v"])  # no exact `V`, so `v` still matches
+
+
 def _composed_checkout(tmp_path):
     root = helpers.compose_checkout(tmp_path / "checkout")
     add_composition(
