@@ -94,6 +94,7 @@ class _Checker:
         self.report = Report()
         self._gotranx: ModuleType | None = None
         self._gotranx_tried = False
+        self._split_warned: set[str] = set()
 
     def gotranx(self) -> ModuleType | None:
         """Import gotranx when the first .ode file is seen, warning once if it is not installed
@@ -188,6 +189,36 @@ class _Checker:
         if complete and glue.is_file() and v.file and (folder / v.file).is_file():
             self.recompose(folder, v)
 
+    def can_split(self, label: str) -> bool:
+        """Say whether the installed gotranx can split, warning once per model if it cannot
+
+        Parameters
+        ----------
+        label : str
+            The file, `<prefix>/<file>`, which a warning names
+
+        Returns
+        -------
+        bool
+            True if gotranx is 2.11 or later
+        """
+        from .compose import GOTRANX_MIN, major_minor
+
+        try:
+            installed = importlib.metadata.version("gotranx")
+        except importlib.metadata.PackageNotFoundError:
+            return False
+        if major_minor(installed) >= GOTRANX_MIN:
+            return True
+        model = label.rsplit("/", 1)[0]
+        if model not in self._split_warned:
+            self._split_warned.add(model)
+            self.report.warnings.append(
+                f"{label}: splits not tried: gotranx {installed} is installed, "
+                "and splitting needs 2.11 or later"
+            )
+        return False
+
     def recompose(self, folder: Path, v: Version) -> None:
         """Compose a version again and compare, if gotranx (and myokit) are as recorded
 
@@ -198,7 +229,7 @@ class _Checker:
         v : Version
             A composed version whose parts are kept and whose glue is there
         """
-        from .compose import GOTRANX_MIN, _major_minor, compose_bytes
+        from .compose import GOTRANX_MIN, compose_bytes, major_minor
 
         c = v.composition
         if c is None or self.gotranx() is None:
@@ -215,7 +246,7 @@ class _Checker:
         if (
             gotranx != c.gotranx
             or (c.myokit is not None and myokit != c.myokit)
-            or _major_minor(gotranx or "") < GOTRANX_MIN
+            or major_minor(gotranx or "") < GOTRANX_MIN
         ):
             made = f"gotranx {c.gotranx}" + (f" (myokit {c.myokit})" if c.myokit else "")
             now = f"gotranx {gotranx}" + (f" (myokit {myokit})" if c.myokit else "")
@@ -281,7 +312,7 @@ class _Checker:
                 except Exception as e:  # any failure to load is the finding
                     errors.append(f"{label}: gotranx cannot load it ({type(e).__name__}: {e})")
                 else:
-                    if v.splits:
+                    if v.splits and self.can_split(f"{prefix}/{v.file}"):
                         from .compose import split_problems
 
                         errors.extend(f"{label}: {line}" for line in split_problems(path, v.splits))

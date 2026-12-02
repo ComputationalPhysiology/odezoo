@@ -1,9 +1,12 @@
 import json
+from pathlib import Path
+
 
 import pytest
 from helpers import COMMIT, composition_dict, make_composition, make_model, model_dict
 
 from odezoo.errors import RegistryError
+from odezoo.registry import load_checkout
 from odezoo.schema import CATEGORIES, Source, model_to_dict, normalize_keyword, parse_model
 
 
@@ -250,3 +253,12 @@ def test_composition_needs_a_description():
     with pytest.raises(RegistryError) as e:
         parse_model(data, where="test")
     assert e.value.field == "description" and "composed" in str(e.value)
+
+
+def test_models_and_versions_are_hashable():
+    for model in (make_model(), make_composition()):
+        assert isinstance(hash(model), int)
+        assert isinstance(hash(model.versions[0]), int)
+    assert len({make_model(), make_model()}) == 1
+    reg = load_checkout(Path(__file__).resolve().parent.parent)
+    assert len(set(reg.models.values())) == len(reg.models)

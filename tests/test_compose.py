@@ -122,6 +122,18 @@ def test_split_problems(tmp_path):
     assert split_problems(ode, splits) == ["split broken fails (nope is not a name of the model)"]
 
 
+def test_same_composition_with_other_splits_says_so(tmp_path):
+    root = compose_checkout(tmp_path)
+    add(root)
+    recipe = root / "recipe.toml"
+    recipe.write_text(
+        recipe.read_text() + '\n[splits.extra]\ninputs = ["cai"]\noutputs = ["Ta"]\n'
+    )
+    o = add(root, name=None, description=None)
+    assert o.action == "unchanged"
+    assert o.detail == "the same composition as version v1; its splits are edited in model.toml"
+
+
 def test_same_recipe_again_is_unchanged(tmp_path):
     root = compose_checkout(tmp_path)
     add(root)
@@ -283,6 +295,30 @@ def test_check_skips_composing_under_other_tools(tmp_path):
     r = check(root, [ID])
     assert r.ok
     assert any("not composed again: composed by gotranx 0.0.1" in w for w in r.warnings)
+
+
+def test_check_does_not_try_splits_under_old_gotranx(tmp_path, monkeypatch):
+    root, check = added(tmp_path)
+    real = importlib.metadata.version
+
+    def version(name):
+        return "2.10.0" if name == "gotranx" else real(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", version)
+
+    class Old:  # an ODE with no split method, as in gotranx 2.10
+        pass
+
+    import gotranx
+
+    real_load = gotranx.load_ode
+    monkeypatch.setattr(gotranx, "load_ode", lambda path: Old())
+    r = check(root, [ID])
+    monkeypatch.setattr(gotranx, "load_ode", real_load)
+    assert not any("split" in e for e in r.errors)
+    warnings = [w for w in r.warnings if "splits not tried" in w]
+    assert len(warnings) == 1
+    assert "gotranx 2.10.0 is installed, and splitting needs 2.11 or later" in warnings[0]
 
 
 def test_check_finds_a_broken_split(tmp_path):

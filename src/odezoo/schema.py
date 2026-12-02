@@ -255,7 +255,7 @@ class Part:
     model: str
     version: str
     time_unit: str
-    rename: Mapping[str, str] = field(default_factory=dict)
+    rename: Mapping[str, str] = field(default_factory=dict, hash=False)
 
 
 @dataclass(frozen=True)
@@ -342,7 +342,7 @@ class Version:
     derived_from: str | None = None
     notes: str | None = None
     composition: Composition | None = None
-    splits: Mapping[str, Split] = field(default_factory=dict)
+    splits: Mapping[str, Split] = field(default_factory=dict, hash=False)
 
     @property
     def ext(self) -> str:

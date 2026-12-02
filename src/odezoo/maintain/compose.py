@@ -138,7 +138,7 @@ def read_recipe(path: Path) -> Recipe:
     )
 
 
-def _major_minor(version: str) -> tuple[int, int]:
+def major_minor(version: str) -> tuple[int, int]:
     """Read the major and minor numbers of a version string, such as `2.11.0.dev1`
 
     Parameters
@@ -180,7 +180,7 @@ def tool_versions(formats: Iterable[str]) -> tuple[str, str | None]:
         gotranx_version = importlib.metadata.version("gotranx")
     except ImportError:  # importlib.metadata.PackageNotFoundError is one too
         raise RegistryError(TOOLS_MISSING) from None
-    if _major_minor(gotranx_version) < GOTRANX_MIN:
+    if major_minor(gotranx_version) < GOTRANX_MIN:
         raise RegistryError(TOOLS_MISSING)
     if "cellml" not in set(formats):
         return gotranx_version, None
@@ -526,6 +526,8 @@ def add_composition(
             and (folder / c.glue).read_bytes() == glue
         ):
             detail = f"the same composition as version {other.id}"
+            if dict(other.splits) != dict(recipe.splits):
+                detail += "; its splits are edited in model.toml"
             return Outcome(model_id, other.id, "unchanged", detail)
 
     # 3. Compose
