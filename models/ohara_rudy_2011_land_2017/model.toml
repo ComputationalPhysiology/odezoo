@@ -26,6 +26,7 @@ added = 2026-12-01
 [versions.composition]
 time_unit = "ms"
 glue = "v1.glue.ode"
+glue_sha256 = "904b57965dbc06c5070ab72901c91893e592332bf993197e83a983515ab49038"
 gotranx = "2.11.0"
 myokit = "1.39.2"
 

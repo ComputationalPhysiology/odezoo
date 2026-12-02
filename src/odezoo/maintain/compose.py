@@ -40,11 +40,12 @@ from .check import LICENSE_FILE, NOTICE_LICENSES
 from .version import next_version_id
 
 TOOLS_MISSING = "composing needs gotranx 2.11 or later: pip install 'odezoo[compose]'"
-# The oldest gotranx with `compose`, as (major, minor).
+# The oldest gotranx with `compose` and `ODE.split`, as (major, minor).
 GOTRANX_MIN = (2, 11)
 RECIPE_FIELDS = ("time_unit", "glue", "parts", "splits")
-# The composition's fields the command records from the installed tools, never from a recipe.
-TOOL_FIELDS = ("gotranx", "myokit")
+# The composition's fields the command records, from the glue file and the installed tools, never
+# from a recipe.
+RECORDED_FIELDS = ("glue_sha256", "gotranx", "myokit")
 CATEGORY = "excitation_contraction_coupling"
 # A new composed model has no paper of its own; one is added only if the coupling follows one.
 NEW_MODEL_DETAIL = "add [paper] if the coupling follows one"
@@ -89,7 +90,7 @@ def read_recipe(path: Path) -> Recipe:
     Raises
     ------
     RegistryError
-        If the file cannot be read or is not TOML, records `gotranx` or `myokit`, has an unknown
+        If the file cannot be read or is not TOML, has a field in `RECORDED_FIELDS`, an unknown
         field, or breaks a rule of the `composition` or `splits` tables
     """
     path = Path(path)
@@ -100,10 +101,11 @@ def read_recipe(path: Path) -> Recipe:
         raise RegistryError(f"cannot be read ({e})", where=where) from None
     except tomllib.TOMLDecodeError as e:
         raise RegistryError(f"not valid TOML: {e}", where=where) from None
-    tools = [key for key in TOOL_FIELDS if key in data]
-    if tools:
+    recorded = [key for key in RECORDED_FIELDS if key in data]
+    if recorded:
         raise RegistryError(
-            f"leave out {' and '.join(tools)}: the command records the installed versions",
+            f"leave out {' and '.join(recorded)}: the command records "
+            "the glue file's sha256 and the installed tools' versions",
             where=where,
         )
     for key in data:
@@ -138,8 +140,8 @@ def read_recipe(path: Path) -> Recipe:
     )
 
 
-def major_minor(version: str) -> tuple[int, int]:
-    """Read the major and minor numbers of a version string, such as `2.11.0.dev1`
+def release(version: str) -> tuple[int, ...]:
+    """Read the numbers a version string starts with, such as (2, 11, 0) for `2.11.0.dev1`
 
     Parameters
     ----------
@@ -148,11 +150,11 @@ def major_minor(version: str) -> tuple[int, int]:
 
     Returns
     -------
-    tuple[int, int]
-        The two numbers, or (0, 0) if the string does not start with them
+    tuple[int, ...]
+        The leading numbers separated by dots, or () if the string does not start with a number
     """
-    match = re.match(r"(\d+)\.(\d+)", version)
-    return (int(match[1]), int(match[2])) if match else (0, 0)
+    match = re.match(r"\d+(?:\.\d+)*", version)
+    return tuple(int(n) for n in match[0].split(".")) if match else ()
 
 
 def tool_versions(formats: Iterable[str]) -> tuple[str, str | None]:
@@ -180,7 +182,7 @@ def tool_versions(formats: Iterable[str]) -> tuple[str, str | None]:
         gotranx_version = importlib.metadata.version("gotranx")
     except ImportError:  # importlib.metadata.PackageNotFoundError is one too
         raise RegistryError(TOOLS_MISSING) from None
-    if major_minor(gotranx_version) < GOTRANX_MIN:
+    if release(gotranx_version) < GOTRANX_MIN:
         raise RegistryError(TOOLS_MISSING)
     if "cellml" not in set(formats):
         return gotranx_version, None
@@ -449,7 +451,8 @@ def add_composition(
     """Compose `recipe` with gotranx and add the file as the model's next own version
 
     Every check comes before the first write. The same composition as an existing version
-    (time unit, parts and glue) adds nothing, and is found before composing. Otherwise the
+    (time unit, parts and glue) adds nothing, and is found before composing; the outcome says
+    if its splits or licence differ, which are corrected in `model.toml`. Otherwise the
     version's glue file, the model's `LICENSE` with the parts' notices, and the version are
     written, in that order, and the glue file and `LICENSE` are put back as they were if the
     version cannot be added.
@@ -516,21 +519,23 @@ def add_composition(
         raise RegistryError(f"the glue file cannot be read ({e})") from None
     licence_text = _with_notices(root, folder, parts)
 
-    # 5. The same composition again, found before composing
+    # 3. The same composition again, found before composing
+    glue_sha256 = sha256_hex(glue)
     for other in existing.versions if existing else ():
         c = other.composition
-        if (
-            c is not None
-            and (c.time_unit, c.parts) == (recipe.time_unit, recipe.parts)
-            and (folder / c.glue).is_file()
-            and (folder / c.glue).read_bytes() == glue
+        if c is not None and (c.time_unit, c.parts, c.glue_sha256) == (
+            recipe.time_unit,
+            recipe.parts,
+            glue_sha256,
         ):
             detail = f"the same composition as version {other.id}"
             if dict(other.splits) != dict(recipe.splits):
                 detail += "; its splits are edited in model.toml"
+            if other.license != license:
+                detail += f"; its licence, {other.license}, is corrected in model.toml"
             return Outcome(model_id, other.id, "unchanged", detail)
 
-    # 3. Compose
+    # 4. Compose
     vid = next_version_id(existing) if existing else "v1"
     composition_file, glue_file = f"{vid}.ode", f"{vid}.glue.ode"
     for file in (composition_file, glue_file):
@@ -540,13 +545,14 @@ def add_composition(
     composition = Composition(
         time_unit=recipe.time_unit,
         glue=glue_file,
+        glue_sha256=glue_sha256,
         gotranx=gotranx_version,
         parts=recipe.parts,
         myokit=myokit_version,
     )
     data = compose_bytes(root, model_id, composition, glue)
 
-    # 4. The splits
+    # 5. The splits
     with tempfile.TemporaryDirectory() as tmp:
         composed = Path(tmp) / composition_file
         composed.write_bytes(data)

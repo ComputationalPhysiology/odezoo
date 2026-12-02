@@ -6,6 +6,7 @@ Each model is checked on its own, so one broken model does not hide problems in 
 from __future__ import annotations
 
 import importlib.metadata
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -52,6 +53,26 @@ class Report:
     def ok(self) -> bool:
         """Whether the check found no errors; warnings are allowed"""
         return not self.errors
+
+
+# The first line of a composed file names the gotranx that wrote it.
+COMPOSED_HEADER = re.compile(rb"\A# Composed by gotranx \S+")
+
+
+def _without_header(data: bytes) -> bytes:
+    """Leave out the version of gotranx in the first line of a composed file
+
+    Parameters
+    ----------
+    data : bytes
+        The composed file
+
+    Returns
+    -------
+    bytes
+        The file, with `# Composed by gotranx <version>` made `# Composed by gotranx`
+    """
+    return COMPOSED_HEADER.sub(b"# Composed by gotranx", data, count=1)
 
 
 def cellml_problem(data: bytes) -> str | None:
@@ -134,7 +155,7 @@ class _Checker:
         self.files(folder, model)
 
     def composition(self, folder: Path, v: Version) -> None:
-        """Check a composed version: its glue, parts, licence and notices, then composing again
+        """Check a composed version: its glue, parts, licence and notices, then compose it again
 
         Parameters
         ----------
@@ -148,10 +169,17 @@ class _Checker:
         c = v.composition
         assert c is not None
         glue = folder / c.glue
-        if not glue.is_file():
+        glue_ok = glue.is_file()
+        if not glue_ok:
             errors.append(f"{prefix}/{c.glue}: missing")
+        elif (glue_sha := sha256_hex(glue.read_bytes())) != c.glue_sha256:
+            glue_ok = False
+            errors.append(
+                f"{prefix}/{c.glue}: sha256 is {glue_sha}, model.toml says {c.glue_sha256}"
+            )
         where = f"{prefix}/model.toml: version {v.id}"
-        found: list[tuple[str, str, bytes]] = []  # (part model, licence, notice) of each part
+        # (part, part model, licence, notice or None) of each part
+        found: list[tuple[str, str, str, bytes | None]] = []
         complete = True
         for part in c.parts:
             problem = None
@@ -171,22 +199,29 @@ class _Checker:
                 )
             if part_version is not None:
                 notice = self.root / "models" / part.model / LICENSE_FILE
-                text = notice.read_bytes() if notice.is_file() else b""
-                found.append((part.model, part_version.license, text))
-        licences = sorted({licence for _, licence, _ in found})
+                text = notice.read_bytes() if notice.is_file() else None
+                found.append((part.name, part.model, part_version.license, text))
+        licences = sorted({licence for _, _, licence, _ in found})
         if len(found) == len(c.parts) and v.license not in licences:
             errors.append(
                 f"{where} is {v.license}, none of its parts' licences ({', '.join(licences)})"
             )
         licence_file = folder / LICENSE_FILE
         have = licence_file.read_bytes() if licence_file.is_file() else None
-        for model_id, licence, text in found:
-            if licence in NOTICE_LICENSES and (have is None or text not in have):
+        for name, model_id, licence, text in found:
+            if licence not in NOTICE_LICENSES:
+                continue
+            if text is None:
+                errors.append(
+                    f"models/{model_id}/{LICENSE_FILE}: missing; part {name} is {licence}, so "
+                    "every copy of it carries this notice"
+                )
+            elif have is None or text not in have:
                 errors.append(
                     f"{prefix}/{LICENSE_FILE}: lacks the notice of {model_id} ({licence}), "
                     "which every copy of it must carry"
                 )
-        if complete and glue.is_file() and v.file and (folder / v.file).is_file():
+        if complete and glue_ok and v.file and (folder / v.file).is_file():
             self.recompose(folder, v)
 
     def can_split(self, label: str) -> bool:
@@ -202,13 +237,13 @@ class _Checker:
         bool
             True if gotranx is 2.11 or later
         """
-        from .compose import GOTRANX_MIN, major_minor
+        from .compose import GOTRANX_MIN, release
 
         try:
             installed = importlib.metadata.version("gotranx")
         except importlib.metadata.PackageNotFoundError:
             return False
-        if major_minor(installed) >= GOTRANX_MIN:
+        if release(installed) >= GOTRANX_MIN:
             return True
         model = label.rsplit("/", 1)[0]
         if model not in self._split_warned:
@@ -220,16 +255,21 @@ class _Checker:
         return False
 
     def recompose(self, folder: Path, v: Version) -> None:
-        """Compose a version again and compare, if gotranx (and myokit) are as recorded
+        """Compose a version again and compare, if gotranx (and myokit) are at least as recorded
+
+        The recorded versions are lower bounds. Under exactly those tools, another sha256 is an
+        error. Under newer ones, the file may differ in the header line that names gotranx's
+        version, which is ignored; any other difference is a warning, because the parts and the
+        glue have their own sha256s, so it comes from the tools.
 
         Parameters
         ----------
         folder : Path
             The model's folder, `models/<id>`
         v : Version
-            A composed version whose parts are kept and whose glue is there
+            A composed version whose parts are kept and whose glue is as recorded
         """
-        from .compose import GOTRANX_MIN, compose_bytes, major_minor
+        from .compose import GOTRANX_MIN, compose_bytes, release
 
         c = v.composition
         if c is None or self.gotranx() is None:
@@ -243,15 +283,15 @@ class _Checker:
                 return None
 
         gotranx, myokit = installed("gotranx"), installed("myokit")
-        if (
-            gotranx != c.gotranx
-            or (c.myokit is not None and myokit != c.myokit)
-            or major_minor(gotranx or "") < GOTRANX_MIN
+        need_gotranx = max(release(c.gotranx), GOTRANX_MIN)
+        if release(gotranx or "") < need_gotranx or (
+            c.myokit is not None and release(myokit or "") < release(c.myokit)
         ):
-            made = f"gotranx {c.gotranx}" + (f" (myokit {c.myokit})" if c.myokit else "")
+            need = f"gotranx {c.gotranx}" + (f" and myokit {c.myokit}" if c.myokit else "")
             now = f"gotranx {gotranx}" + (f" (myokit {myokit})" if c.myokit else "")
             self.report.warnings.append(
-                f"{label}: not composed again: composed by {made}, and {now} is installed"
+                f"{label}: not composed again: it needs {need} or later, as recorded, "
+                f"and {now} is installed"
             )
             return
         try:
@@ -259,10 +299,19 @@ class _Checker:
         except RegistryError as e:
             self.report.errors.append(f"{label}: composing again fails ({e})")
             return
-        if sha256_hex(data) != v.sha256:
+        new_sha = sha256_hex(data)
+        if new_sha == v.sha256:
+            return
+        if gotranx == c.gotranx and (c.myokit is None or myokit == c.myokit):
             self.report.errors.append(
-                f"{label}: composing again gives sha256 {sha256_hex(data)}, "
-                f"model.toml says {v.sha256}"
+                f"{label}: composing again gives sha256 {new_sha}, model.toml says {v.sha256}"
+            )
+        elif v.file and _without_header(data) != _without_header((folder / v.file).read_bytes()):
+            made = f"gotranx {c.gotranx}" + (f" (myokit {c.myokit})" if c.myokit else "")
+            now = f"gotranx {gotranx}" + (f" (myokit {myokit})" if c.myokit else "")
+            self.report.warnings.append(
+                f"{label}: composing again with {now} gives another file than {made} did "
+                f"(sha256 {new_sha}); the recorded file stands"
             )
 
     def files(self, folder: Path, model: Model) -> None:

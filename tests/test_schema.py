@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-from helpers import COMMIT, composition_dict, make_composition, make_model, model_dict
+from helpers import COMMIT, GLUE_SHA, composition_dict, make_composition, make_model, model_dict
 
 from odezoo.errors import RegistryError
 from odezoo.registry import load_checkout
@@ -126,6 +126,7 @@ def test_composition_reads_back():
         "v1.glue.ode",
         "2.11.0",
     )
+    assert v.composition.glue_sha256 == GLUE_SHA
     land = v.composition.parts[1]
     assert (land.name, land.model, land.version, land.time_unit) == (
         "land",
@@ -142,7 +143,7 @@ def test_composition_reads_back():
 def test_composition_dict_keys_follow_the_spec_order():
     v = model_to_dict(make_composition())["versions"][0]
     assert list(v)[-2:] == ["composition", "splits"]
-    assert list(v["composition"]) == ["time_unit", "glue", "gotranx", "parts"]
+    assert list(v["composition"]) == ["time_unit", "glue", "glue_sha256", "gotranx", "parts"]
     assert list(v["composition"]["parts"][1]) == ["name", "model", "version", "time_unit", "rename"]
     assert list(v["splits"]["zeta"]) == ["description", "inputs", "outputs"]
 
@@ -169,6 +170,17 @@ def test_composition_dict_keys_follow_the_spec_order():
             "unknown field",
         ),
         (lambda c: c.pop("gotranx"), "versions[0].composition.gotranx", "required"),
+        (lambda c: c.pop("glue_sha256"), "versions[0].composition.glue_sha256", "required"),
+        (
+            lambda c: c.update(glue_sha256="ABC"),
+            "versions[0].composition.glue_sha256",
+            "64 lowercase hex",
+        ),
+        (
+            lambda c: c["parts"][1]["rename"].update(h="a_land"),
+            "versions[0].composition.parts[1].rename.h",
+            "a_land",
+        ),
     ],
 )
 def test_composition_rules(change, field, words):
@@ -222,12 +234,22 @@ def test_version_rules_for_compositions_and_splits(change, field, words):
     assert e.value.field == field and words in str(e.value)
 
 
-def test_splits_are_allowed_on_any_ode_version():
+def test_splits_are_allowed_on_any_kept_ode_version():
     data = composition_dict()
     del data["versions"][0]["composition"]
-    data["versions"][0]["source"] = {"type": "url", "url": "https://x.org/m.ode"}
     v = parse_model(data, where="test").versions[0]
     assert v.composition is None and set(v.splits) == {"zeta", "cai", "catrpn"}
+
+
+def test_splits_need_a_kept_file():
+    """`registry check` tries splits only on a file in the checkout, so one without is refused"""
+    data = composition_dict()
+    del data["versions"][0]["composition"]
+    del data["versions"][0]["file"]
+    data["versions"][0]["source"] = {"type": "url", "url": "https://x.org/m.ode"}
+    with pytest.raises(RegistryError) as e:
+        parse_model(data, where="test")
+    assert e.value.field == "versions[0].splits" and "file" in str(e.value)
 
 
 def test_composition_may_leave_out_the_paper():

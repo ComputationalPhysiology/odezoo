@@ -184,6 +184,10 @@ def exit_hard(job: Any, out_dir: Path) -> Any:
 COMPOSED_SHA = "c" * 64
 
 
+# The sha256 of a glue file, as `composition_dict` records it.
+GLUE_SHA = "ab" * 32
+
+
 def composition_dict() -> dict[str, Any]:
     """The spec's composed model, `torord_dyn_cl_land_2017`, as `model.toml` would parse"""
     return {
@@ -207,6 +211,7 @@ def composition_dict() -> dict[str, Any]:
                 "composition": {
                     "time_unit": "ms",
                     "glue": "v1.glue.ode",
+                    "glue_sha256": GLUE_SHA,
                     "gotranx": "2.11.0",
                     "parts": [
                         {

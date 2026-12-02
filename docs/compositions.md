@@ -21,6 +21,7 @@ file was made, and `splits` says how to split it:
 [versions.composition]
 time_unit = "ms"
 glue = "v1.glue.ode"
+glue_sha256 = "90e2c5e93cc72d00ca6b44477f4e951dc2432d7c15cd1f97b04cbcc80078a3df"
 gotranx = "2.11.0"            # the gotranx that composed the file
 myokit = "1.39.2"             # the myokit that converted a CellML part; only with one
 
@@ -44,8 +45,10 @@ outputs = ["Ta", "J_TRPN"]
 ```
 
 - `time_unit` is `ms` or `s`, the unit the composed file is written in.
-- `glue` is the glue file, kept beside the composed file as `<version id>.glue.ode`.
-- `gotranx` and `myokit` are the tools that wrote the file.
+- `glue` is the glue file, kept beside the composed file as `<version id>.glue.ode`, and
+  `glue_sha256` its sha256, so that the glue cannot change once released.
+- `gotranx` and `myokit` are the tools that wrote the file. They are lower bounds: the file
+  composes again with these versions or later ones.
 - Each part has a `name` in the glue file, the `model` and `version` it was taken from, its own
   `time_unit` and, optionally, `rename`s of names that would clash.
 - A split has `inputs` and `outputs`, the arguments of gotranx's `ODE.split(name, inputs,
@@ -60,14 +63,16 @@ The names of the splits belong to the composition, not to odezoo.
 A file's identity is its sha256, so only a version's `license`, `notes` and `splits` may change
 once it is released. `composition` is frozen, as `file` and `sha256` are, because it says how the
 bytes were made. `splits` may be corrected, or added later, without a new version: a split does
-not choose the bytes, it says how to use them. Any `.ode` version may have splits.
+not choose the bytes, it says how to use them. Any `.ode` version kept in the registry may have
+splits, since `odezoo registry check` tries them on the kept file.
 
 ## Reading one
 
-From Python, `Version.composition` is a `Composition(time_unit, glue, gotranx, parts, myokit)`
+From Python, `Version.composition` is a
+`Composition(time_unit, glue, glue_sha256, gotranx, parts, myokit)`
 of `Part(name, model, version, time_unit, rename)`, and `Version.splits` maps each split's name
 to a `Split(inputs, outputs, description)`. `composition` is `None` for a version that was not
-composed, and `splits` is empty for one with no splits (any `.ode` version may have them).
+composed, and `splits` is empty for one with no splits (any kept `.ode` version may have them).
 `odezoo info ID` shows them as the tables "Composition of" and "Splits of" the
 version, and the model's page on the site as "How `v1` was composed" and "Splits of `v1`", with
 the glue file inline and each part linked to its page.
@@ -122,6 +127,14 @@ The composed file contains the equations of both parts.
 ## Adding one
 
 `odezoo registry add composition`, from a recipe file, composes the parts' copies, tries each
-split and writes the version; `odezoo registry check` then applies the composition rules, and
-composes again to require the same sha256 when the installed gotranx (and myokit) are the
-recorded ones. [Adding a model](adding-a-model.md) has the command and the recipe.
+split and writes the version, with the glue's sha256 and the installed tools' versions.
+`odezoo registry check` then applies the composition rules, requires the glue's recorded sha256,
+and composes again when the installed gotranx (and myokit) are the recorded versions or later:
+
+- with exactly the recorded versions, the composed file must have the recorded sha256;
+- with later ones, it may differ only in its first line, which names gotranx's version; any other
+  difference is a warning, since the parts and the glue are unchanged, and the recorded file
+  stands;
+- with earlier ones, it is not composed again, which is a warning.
+
+[Adding a model](adding-a-model.md) has the command and the recipe.

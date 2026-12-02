@@ -255,6 +255,8 @@ def test_panels_prefer_the_exact_name():
 
 
 def _composed_checkout(tmp_path):
+    """A composed checkout; skips the test under a gotranx too old to compose (before 2.11)"""
+    pytest.importorskip("gotranx", minversion="2.11", reason="composing needs gotranx 2.11")
     root = helpers.compose_checkout(tmp_path / "checkout")
     add_composition(
         root,

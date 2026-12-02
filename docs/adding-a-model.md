@@ -70,7 +70,7 @@ odezoo --registry . registry add composition ID RECIPE --license SPDX \
 ```
 
 The recipe is a TOML file with the keys of the version's `composition` and `splits` tables,
-without the tools' versions, which the command records from those installed:
+without the glue's sha256 and the tools' versions, which the command records itself:
 
 - `time_unit`, `ms` or `s`, and `glue`, the glue file's path, relative to the recipe;
 - one `[[parts]]` table per part, with its `name` in the glue file, its `model` and `version` in
@@ -80,7 +80,8 @@ without the tools' versions, which the command records from those installed:
 
 The command composes the parts' copies, tries each split, and writes `v<n>.ode`, its glue file
 `v<n>.glue.ode`, the parts' notices in `LICENSE`, and the version; if anything fails, it writes
-nothing. `--license` must be one of the parts' licences. `--name` and `--description` are for a
+nothing. `--license` must be one of the parts' licences. Run again with the same parts and glue,
+it adds nothing, and says if the splits or the licence differ: correct those in `model.toml`. `--name` and `--description` are for a
 new model only, whose paper is left for you to add if the coupling follows one. The recipe itself
 is not kept, since `model.toml` records everything in it. [Composed models](compositions.md) says
 more.

@@ -87,7 +87,7 @@ TIME_UNITS: tuple[str, ...] = ("ms", "s")
 # The names of a composition's parts, and of the names a part renames.
 IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
-COMPOSITION_FIELDS = ("time_unit", "glue", "gotranx", "myokit", "parts")
+COMPOSITION_FIELDS = ("time_unit", "glue", "glue_sha256", "gotranx", "myokit", "parts")
 PART_FIELDS = ("name", "model", "version", "time_unit", "rename")
 SPLIT_FIELDS = ("description", "inputs", "outputs")
 
@@ -268,16 +268,20 @@ class Composition:
         The unit of time the composed model is written in, `ms` or `s`
     glue : str
         The name of the glue file, `<version id>.glue.ode`
+    glue_sha256 : str
+        The sha256 of the glue file, so that it cannot be edited once released
     gotranx : str
-        The version of gotranx that composed the file
+        The version of gotranx that composed the file; `registry check` composes again with
+        it or a later one
     parts : tuple[Part, ...]
         The models that were composed, at least two
     myokit : str | None
-        The version of myokit that converted a CellML part, if one was
+        The version of myokit that converted a CellML part, if one was; likewise a lower bound
     """
 
     time_unit: str
     glue: str
+    glue_sha256: str
     gotranx: str
     parts: tuple[Part, ...]
     myokit: str | None = None
@@ -865,7 +869,8 @@ def _part(f: _Fields) -> Part:
     ------
     RegistryError
         At the first broken rule: a name that is not an identifier, a model or version id of the
-        wrong form, an unknown time unit, or a rename that is not identifiers to identifiers
+        wrong form, an unknown time unit, or a rename that is not identifiers to identifiers or
+        gives two names the same new one
     """
     f.only(PART_FIELDS)
     name = f.required_string("name")
@@ -887,6 +892,9 @@ def _part(f: _Fields) -> Part:
             if not isinstance(new, str):
                 raise table.error(old, "must be a string")
             _identifier(table, old, new)
+            clash = next((o for o, n in rename.items() if n == new), None)
+            if clash is not None:
+                raise table.error(old, f"renames two names to {new!r}, {clash} and {old}")
             rename[old] = new
     return Part(name=name, model=model, version=version, time_unit=time_unit, rename=rename)
 
@@ -944,16 +952,21 @@ def _composition(f: _Fields) -> Composition:
     Raises
     ------
     RegistryError
-        At the first broken rule: an unknown field or time unit, a missing gotranx version, or a
-        broken part
+        At the first broken rule: an unknown field or time unit, a missing gotranx version, a
+        missing or malformed glue sha256, or a broken part
     """
     f.only(COMPOSITION_FIELDS)
     time_unit = f.required_string("time_unit")
     if time_unit not in TIME_UNITS:
         raise f.error("time_unit", f"must be {' or '.join(TIME_UNITS)}, not {time_unit!r}")
+    glue = f.required_string("glue")
+    glue_sha256 = f.required_string("glue_sha256")
+    if not SHA256.fullmatch(glue_sha256):
+        raise f.error("glue_sha256", "must be 64 lowercase hex characters")
     return Composition(
         time_unit=time_unit,
-        glue=f.required_string("glue"),
+        glue=glue,
+        glue_sha256=glue_sha256,
         gotranx=f.required_string("gotranx"),
         myokit=f.string("myokit"),
         parts=parse_parts(f.data.get("parts"), where=f.where, prefix=f.name("parts")),
@@ -1063,6 +1076,10 @@ def _version(f: _Fields) -> Version:
     splits = parse_splits(f.data.get("splits"), where=f.where, prefix=f.name("splits"))
     if splits and format != "ode":
         raise f.error("splits", "are for .ode versions: gotranx splits only an .ode file")
+    if splits and file is None:
+        raise f.error(
+            "splits", "need a file kept here: registry check tries them only on the checkout's"
+        )
     parts = {p.name for p in composition.parts} if composition else set()
     for name in splits:
         if name in parts:
@@ -1255,6 +1272,7 @@ def _composition_to_dict(composition: Composition) -> dict[str, Any]:
         {
             "time_unit": composition.time_unit,
             "glue": composition.glue,
+            "glue_sha256": composition.glue_sha256,
             "gotranx": composition.gotranx,
             "myokit": composition.myokit,
             "parts": [

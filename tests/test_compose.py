@@ -76,6 +76,7 @@ def test_add_composition_writes_the_model(tmp_path):
     assert composition.gotranx == importlib.metadata.version("gotranx")
     assert composition.myokit is None
     assert composition.glue == "v1.glue.ode"
+    assert composition.glue_sha256 == hashlib.sha256((root / "glue.ode").read_bytes()).hexdigest()
     assert composition.parts == read_recipe(root / "recipe.toml").parts
     assert version.splits == {"cai": Split(inputs=("cai",), outputs=("Ta",))}
     assert (o.id, o.version) == (ID, "v1")
@@ -130,6 +131,16 @@ def test_same_composition_with_other_splits_says_so(tmp_path):
     o = add(root, name=None, description=None)
     assert o.action == "unchanged"
     assert o.detail == "the same composition as version v1; its splits are edited in model.toml"
+
+
+def test_same_composition_under_another_licence_says_so(tmp_path):
+    root = compose_checkout(tmp_path)
+    add(root)
+    o = add(root, name=None, description=None, license="MIT")
+    assert o.action == "unchanged"
+    assert o.detail == (
+        "the same composition as version v1; its licence, CC-BY-3.0, is corrected in model.toml"
+    )
 
 
 def test_same_recipe_again_is_unchanged(tmp_path):
@@ -275,24 +286,93 @@ def test_check_passes_on_an_added_composition(tmp_path):
 
 
 def test_check_finds_a_glue_that_composes_otherwise(tmp_path):
+    """A glue edited along with its recorded sha256 composes another file, under the same tools"""
     root, check = added(tmp_path)
-    glue = root / "models" / ID / "v1.glue.ode"
-    text = glue.read_text()
-    digits = [c for c in text if c.isdigit()]
-    assert digits, "the glue holds a number to change"
-    i = text.index(digits[0])
-    glue.write_text(text[:i] + str((int(text[i]) + 1) % 10) + text[i + 1 :])
+    folder = root / "models" / ID
+    glue = folder / "v1.glue.ode"
+    old = hashlib.sha256(glue.read_bytes()).hexdigest()
+    edit(glue, "1000.0*ep.cai", "1001.0*ep.cai")
+    set_sha(folder / "model.toml", old, glue.read_bytes())
     assert any("composing again gives sha256" in e for e in check(root, [ID]).errors)
 
 
-def test_check_skips_composing_under_other_tools(tmp_path):
+def test_check_finds_an_edited_glue(tmp_path):
     root, check = added(tmp_path)
+    edit(root / "models" / ID / "v1.glue.ode", "1000.0*ep.cai", "1001.0*ep.cai")
+    errors = check(root, [ID]).errors
+    assert any(e.startswith(f"models/{ID}/v1.glue.ode: sha256 is ") for e in errors)
+
+
+def record_tools(root, gotranx, myokit=None):
+    """Record other tool versions in the added composition's model.toml"""
     toml = root / "models" / ID / "model.toml"
     installed = importlib.metadata.version("gotranx")
-    toml.write_text(toml.read_text().replace(f'gotranx = "{installed}"', 'gotranx = "0.0.1"'))
+    text = toml.read_text().replace(f'gotranx = "{installed}"', f'gotranx = "{gotranx}"')
+    if myokit is not None:
+        text = text.replace(f'gotranx = "{gotranx}"', f'gotranx = "{gotranx}"\nmyokit = "{myokit}"')
+    toml.write_text(text)
+
+
+def test_check_composes_again_under_newer_tools(tmp_path, monkeypatch):
+    """The recorded versions are lower bounds: newer tools compose again, and the header line
+    naming gotranx's version is not a difference"""
+    import odezoo.maintain.compose as compose
+
+    root, check = added(tmp_path)
+    installed = importlib.metadata.version("gotranx")
+    record_tools(root, "2.10.0", myokit="0.0.1")
+    real = compose.compose_bytes
+    calls = []
+
+    def newer(*args):
+        calls.append(args)
+        data = real(*args)
+        header = f"# Composed by gotranx {installed} ".encode()
+        assert data.startswith(header)
+        return data.replace(header, b"# Composed by gotranx 99.0.0 ", 1)
+
+    monkeypatch.setattr(compose, "compose_bytes", newer)
+    r = check(root, [ID])
+    assert r.ok and r.warnings == [] and len(calls) == 1
+
+
+def test_check_warns_if_newer_tools_compose_another_file(tmp_path, monkeypatch):
+    import odezoo.maintain.compose as compose
+
+    root, check = added(tmp_path)
+    record_tools(root, "2.10.0")
+    real = compose.compose_bytes
+    monkeypatch.setattr(compose, "compose_bytes", lambda *a: real(*a) + b"# newer\n")
     r = check(root, [ID])
     assert r.ok
-    assert any("not composed again: composed by gotranx 0.0.1" in w for w in r.warnings)
+    installed = importlib.metadata.version("gotranx")
+    (warning,) = r.warnings
+    assert warning.startswith(
+        f"models/{ID}/v1.ode: composing again with gotranx {installed} gives another file "
+        "than gotranx 2.10.0 did (sha256 "
+    )
+
+
+def test_check_skips_composing_under_older_tools(tmp_path):
+    root, check = added(tmp_path)
+    record_tools(root, "99.0.0")
+    r = check(root, [ID])
+    assert r.ok
+    installed = importlib.metadata.version("gotranx")
+    assert r.warnings == [
+        f"models/{ID}/v1.ode: not composed again: it needs gotranx 99.0.0 or later, as "
+        f"recorded, and gotranx {installed} is installed"
+    ]
+
+
+def test_check_skips_composing_under_an_older_myokit(tmp_path):
+    root, check = added(tmp_path)
+    installed = importlib.metadata.version("gotranx")
+    record_tools(root, installed, myokit="99.0.0")
+    r = check(root, [ID])
+    assert r.ok
+    assert len(r.warnings) == 1 and "not composed again" in r.warnings[0]
+    assert "myokit 99.0.0 or later" in r.warnings[0]
 
 
 def test_check_does_not_try_splits_under_old_gotranx(tmp_path, monkeypatch):

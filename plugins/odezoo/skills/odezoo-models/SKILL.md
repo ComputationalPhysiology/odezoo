@@ -29,6 +29,7 @@ Reference files (read when a step needs them):
 - [install.md](install.md) — installing odezoo, and what is needed to use the files
 - [choosing.md](choosing.md) — searching, filters, reading `info`, which models cover what
 - [fetching.md](fetching.md) — command line or Python, pinning, the cache, offline clusters,
+  composed models and their splits,
   handing the file to gotranx
 - [adding.md](adding.md) — adding a model or a version to the registry (maintainers and
   contributors)

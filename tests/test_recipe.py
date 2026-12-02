@@ -27,6 +27,7 @@ def composition(**changes):
     values = {
         "time_unit": "ms",
         "glue": "v1.glue.ode",
+        "glue_sha256": "ab" * 32,
         "gotranx": "2.11.0",
         "parts": (Part("ep", "ep_1", "v1", "ms"), con),
     }
@@ -63,8 +64,8 @@ def test_glue_path_is_relative_to_the_recipe(tmp_path, monkeypatch):
     assert recipe.glue.read_text(encoding="utf-8") == 'expressions("con")\n'
 
 
-@pytest.mark.parametrize("key", ["gotranx", "myokit"])
-def test_recipe_may_not_record_tools(tmp_path, key):
+@pytest.mark.parametrize("key", ["glue_sha256", "gotranx", "myokit"])
+def test_recipe_may_not_record_what_the_command_records(tmp_path, key):
     path = write_recipe(tmp_path, f'{key} = "2.11.0"\n{COMPOSE_RECIPE}')
     with pytest.raises(RegistryError, match=key):
         read_recipe(path)
@@ -80,6 +81,12 @@ def test_recipe_may_not_record_tools(tmp_path, key):
         ("allow_missing = true\n" + COMPOSE_RECIPE, "allow_missing: unknown field"),
         (COMPOSE_RECIPE.replace("[splits.cai]", "[splits.ep]"), "the name of a part"),
         (COMPOSE_RECIPE.replace('outputs = ["Ta"]', "outputs = []"), "at least one name"),
+        (
+            COMPOSE_RECIPE.replace(
+                'time_unit = "s"\n', 'time_unit = "s"\nrename = { a = "x", b = "x" }\n'
+            ),
+            "two names to 'x'",
+        ),
         ("time_unit = \n", "not valid TOML"),
     ],
     ids=[
@@ -90,6 +97,7 @@ def test_recipe_may_not_record_tools(tmp_path, key):
         "unknown key",
         "split named as a part",
         "no outputs",
+        "a rename onto one name",
         "not TOML",
     ],  # fmt: skip
 )

@@ -180,6 +180,7 @@ def test_cli_registry_commands_need_a_checkout(capsys, tmp_path, monkeypatch):
 
 COMPOSED = b"states(x=1)\nparameters(a=1)\ndx_dt = -a*x\n"
 CID = "ep_1_con_1"
+GLUE = b"glue\n"
 NOTICE = b"Notice of con_1 (MIT):\nMIT notice of con_1\n"
 
 
@@ -213,6 +214,7 @@ def composed_checkout(tmp_path, monkeypatch, *, glue=True, notice=NOTICE, licenc
                 "composition": {
                     "time_unit": "ms",
                     "glue": "v1.glue.ode",
+                    "glue_sha256": sha(GLUE),
                     "gotranx": "2.11.0",
                     "parts": [
                         {"name": "ep", "model": "ep_1", "version": "v1", "time_unit": "ms"},
@@ -228,7 +230,7 @@ def composed_checkout(tmp_path, monkeypatch, *, glue=True, notice=NOTICE, licenc
     (folder / "model.toml").write_text(dump_model(parse_model(data, where="test")))
     (folder / "v1.ode").write_bytes(COMPOSED)
     if glue:
-        (folder / "v1.glue.ode").write_bytes(b"glue\n")
+        (folder / "v1.glue.ode").write_bytes(GLUE)
     if notice is not None:
         (folder / "LICENSE").write_bytes(notice)
     return root
@@ -293,3 +295,21 @@ def test_valid_composition_has_no_errors(tmp_path, monkeypatch):
     r = check(root, [CID])
     assert r.errors == []
     assert r.warnings == ["gotranx not installed, so .ode files were not loaded"]
+
+
+def test_composition_glue_edited(tmp_path, monkeypatch):
+    root = composed_checkout(tmp_path, monkeypatch)
+    edited = b"edited glue\n"
+    (root / "models" / CID / "v1.glue.ode").write_bytes(edited)
+    assert errors_of(root) == [
+        f"models/{CID}/v1.glue.ode: sha256 is {sha(edited)}, model.toml says {sha(GLUE)}"
+    ]
+
+
+def test_composition_part_without_its_licence_file(tmp_path, monkeypatch):
+    """A part whose licence needs its notice kept, but whose model lost its `LICENSE`"""
+    root = composed_checkout(tmp_path, monkeypatch)
+    (root / "models/con_1/LICENSE").unlink()
+    assert (
+        "models/con_1/LICENSE: missing; part con is MIT, so every copy of it carries this notice"
+    ) in errors_of(root)
