@@ -34,7 +34,7 @@ hatchling build hook in `hatch_build.py`. After changing `models/`, use `--regis
 
 | Path | What it holds |
 |---|---|
-| `src/odezoo/schema.py` | The dataclasses behind `model.toml` (`Model`, `Version`, `Source`, `Paper`), and `parse_model`, which checks every rule that needs no files |
+| `src/odezoo/schema.py` | The dataclasses behind `model.toml` (`Model`, `Version`, `Source`, `Paper`, `Composition`, `Part`, `Split`), and `parse_model`, which checks every rule that needs no files |
 | `src/odezoo/registry.py` | Reading a checkout or the bundled `registry.json`; `build` writes the latter |
 | `src/odezoo/search.py`, `resolve.py` | Search, and choosing which version to fetch |
 | `src/odezoo/http.py` | The one HTTP client: requests to a host are spaced out, only 429 and 503 are retried |
@@ -42,7 +42,7 @@ hatchling build hook in `hatch_build.py`. After changing `models/`, use `--regis
 | `src/odezoo/fetch.py` | Getting a file: checkout, then cache, then this repository on GitHub (pinned to the registry's commit), then upstream; every candidate is checked against the sha256 |
 | `src/odezoo/api.py` | The Python API (`models`, `model`, `search`, `get`), re-exported by `odezoo/__init__.py` |
 | `src/odezoo/cli.py`, `render.py` | The argparse command line, and its rich output |
-| `src/odezoo/maintain/` | Maintainer commands: `check.py` (`registry check`), `version.py` (`registry add version`), `toml.py` (writes `model.toml`) |
+| `src/odezoo/maintain/` | Maintainer commands: `check.py` (`registry check`), `version.py` (`registry add version`), `compose.py` (`registry add composition`), `toml.py` (writes `model.toml`) |
 | `models/<id>/` | One model: `model.toml`, and copies named `<version id>.<ext>` |
 | `tools/` | The site's generators (`generate_model_pages.py`, `generate_api_pages.py`), and `simulate_models.py`, which simulates every model with gotranx for its page (needs the `docs` extra) |
 | `LICENSES/` | The text of each licence a kept copy is under, as `<SPDX id>.txt` |
@@ -86,7 +86,7 @@ hatchling build hook in `hatch_build.py`. After changing `models/`, use `--regis
 - A file's identity is its sha256, so a model file is never changed in place: a changed file is a
   new version (`odezoo registry add version ID FILE --derived-from V`).
 - Versions are append-only. Once a version is on `main`, its `id`, `format`, `sha256` and `file`
-  never change and it is never removed; only its `license` and `notes` may be corrected.
+  never change and it is never removed; only its `license`, `notes` and `splits` may change.
 - Version ids: `pmr-<7 hex>`, `github-<7 hex>`, `zenodo-<record>` or `url-<date>` for upstream
   files, and `v1`, `v2`, … for our own.
 - A copy is kept in `models/<id>/` only under a licence in `MIRROR_LICENSES` (`schema.py`), with

@@ -89,7 +89,7 @@ more.
 
 A file's identity is its sha256, so a recorded file is never changed in place: a changed file is
 a new version. Once a version is on `main`, its `id`, `format`, `sha256` and `file` stay as they
-are, and it is never removed; only its `license` and `notes` may be corrected. The model's own
+are, and it is never removed; only its `license`, `notes` and `splits` may change. The model's own
 fields, such as its name, species or description, can be edited freely.
 
 ## Checking, and the pull request

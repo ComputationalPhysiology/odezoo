@@ -101,7 +101,7 @@ sha256.
 ## Rules that are easy to break
 
 - A recorded file is never changed in place, and a version on `main` is never removed: its `id`,
-  `format`, `sha256` and `file` are fixed (only `license` and `notes` may be corrected).
+  `format`, `sha256` and `file` are fixed (only `license`, `notes` and `splits` may change).
 - Files under `models/` and `LICENSES/` are kept byte for byte. Do not let an editor or a formatter
   touch them (no trailing-whitespace or line-ending fixes).
 - Tests never reach the network; a new test uses the fake HTTP server in `tests/helpers.py`.

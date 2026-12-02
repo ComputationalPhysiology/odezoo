@@ -1,8 +1,8 @@
 """The append-only rule: a version, once released, never changes and is never removed
 
 A file's identity is its sha256, so "same release, same bytes" holds only if the fields that pick
-the bytes, and where they come from, never change: only a version's `license` and `notes` may be
-corrected (spec §5). This compares two `registry.json` documents: an older one, such as
+the bytes, and where they come from, never change: only a version's `license`, `notes` and `splits`
+may change (spec §5). This compares two `registry.json` documents: an older one, such as
 `main`'s, and the one a change would make.
 """
 

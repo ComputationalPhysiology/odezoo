@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       # gotranx, so that registry check also loads the .ode files
-      - run: python -m pip install -e . gotranx
+      - run: python -m pip install -e ".[compose]"
       - name: Check every model and file
         run: odezoo --registry . registry check
       - name: Build the base branch's registry

@@ -22,7 +22,7 @@ file was made, and `splits` says how to split it:
 time_unit = "ms"
 glue = "v1.glue.ode"
 gotranx = "2.11.0"            # the gotranx that composed the file
-myokit = "1.37.0"             # the myokit that converted a CellML part; only with one
+myokit = "1.39.2"             # the myokit that converted a CellML part; only with one
 
 [[versions.composition.parts]]
 name = "ep"
@@ -49,23 +49,26 @@ outputs = ["Ta", "J_TRPN"]
 - Each part has a `name` in the glue file, the `model` and `version` it was taken from, its own
   `time_unit` and, optionally, `rename`s of names that would clash.
 - A split has `inputs` and `outputs`, the arguments of gotranx's `ODE.split(name, inputs,
-  outputs)`, and a `description` of what crosses.
+  outputs)`, and a `description` of what crosses. The `name` that `ODE.split` takes first is the
+  new component the split carves out, any name not already a component, such as "mechanics";
+  the check passes the split's own name.
 
 The names of the splits belong to the composition, not to odezoo.
 
 ## Why two tables
 
-A file's identity is its sha256, so only a version's `license` and `notes` may change once it is
-released. `composition` is frozen, as `file` and `sha256` are, because it says how the bytes were
-made. `splits` may be corrected, or added later, without a new version: a split does not choose
-the bytes, it says how to use them. Any `.ode` version may have splits.
+A file's identity is its sha256, so only a version's `license`, `notes` and `splits` may change
+once it is released. `composition` is frozen, as `file` and `sha256` are, because it says how the
+bytes were made. `splits` may be corrected, or added later, without a new version: a split does
+not choose the bytes, it says how to use them. Any `.ode` version may have splits.
 
 ## Reading one
 
 From Python, `Version.composition` is a `Composition(time_unit, glue, gotranx, parts, myokit)`
 of `Part(name, model, version, time_unit, rename)`, and `Version.splits` maps each split's name
-to a `Split(inputs, outputs, description)`. Both are `None` or empty for a model that was not
-composed. `odezoo info ID` shows them as the tables "Composition of" and "Splits of" the
+to a `Split(inputs, outputs, description)`. `composition` is `None` for a version that was not
+composed, and `splits` is empty for one with no splits (any `.ode` version may have them).
+`odezoo info ID` shows them as the tables "Composition of" and "Splits of" the
 version, and the model's page on the site as "How `v1` was composed" and "Splits of `v1`", with
 the glue file inline and each part linked to its page.
 

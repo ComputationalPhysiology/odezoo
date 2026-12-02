@@ -94,7 +94,7 @@ def test_cli_check_against_a_bad_file(capsys, checkout, tmp_path, content):
     ],
 )
 def test_only_licence_and_notes_may_change(field, value):
-    # Spec §5: once on main, only a version's license and notes may be corrected.
+    # Spec §5: once on main, only a version's license, notes and splits may change.
     changed = {**V1, field: value}
     assert append_only_problems(doc(V0, V1), doc(V0, changed)) == [
         f"beeler_reuter_1977 v1: {field} changed"

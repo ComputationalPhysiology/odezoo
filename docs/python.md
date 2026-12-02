@@ -40,7 +40,8 @@ ode = gotranx.load_ode(odezoo.get(model_id, format="ode"))
 A composed model's version has `Version.composition`, how its file was made from other models
 (`Composition` of `Part`s), and `Version.splits`, a mapping from a split's name to a `Split` with
 its `inputs`, `outputs` and `description`; [Composed models](compositions.md) says what they
-hold. Both are `None` or empty otherwise.
+hold. `composition` is `None` and `splits` empty for a version without them. A composed model
+may have no paper, so `Model.paper` may be `None`.
 
 Every function takes `registry=` to use a checkout of the repository instead of the bundled
 registry. Errors a user can cause are subclasses of `odezoo.OdezooError`, whose messages say what
