@@ -1,5 +1,6 @@
 import ast
 import importlib.metadata
+import re
 import socket
 import subprocess
 import sys
@@ -38,6 +39,22 @@ def test_fake_server_serves_and_records(http_server):
 def test_gitattributes_keeps_model_and_licence_bytes():
     lines = (REPO / ".gitattributes").read_text().splitlines()
     assert "models/** -text" in lines and "LICENSES/** -text" in lines
+
+
+# Names Windows reserves for devices, with or without an extension: git cannot check them out there.
+WINDOWS_RESERVED = re.compile(r"(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?", re.IGNORECASE)
+
+
+def test_tracked_paths_check_out_on_windows():
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(REPO), "ls-files", "-z"], capture_output=True, check=True
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("not a git checkout")
+    paths = out.decode("utf-8").split("\0")
+    bad = [p for p in paths if any(WINDOWS_RESERVED.fullmatch(part) for part in p.split("/"))]
+    assert bad == [], "Windows reserves these names, so the checkout fails there"
 
 
 def test_package_modules_import_each_other_relatively():

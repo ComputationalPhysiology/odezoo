@@ -303,11 +303,11 @@ def _kept_ode_model(id: str, data: bytes, license: str) -> Model:
 def compose_checkout(root: Path) -> Path:
     """A checkout in `root` with two `.ode` models to compose, and `recipe.toml` composing them
 
-    `ep_1` is `tests/data/compose/ep.ode`, under CC-BY-3.0, and `con_1` is `con.ode`, under MIT,
-    with its notice in its `LICENSE`. The recipe's glue, `glue.ode`, is next to it.
+    `ep_1` is `tests/data/compose/ep.ode`, under CC-BY-3.0, and `con_1` is `contraction.ode`,
+    under MIT, with its notice in its `LICENSE`. The recipe's glue, `glue.ode`, is next to it.
     """
     ep = (COMPOSE_DATA / "ep.ode").read_bytes()
-    con = (COMPOSE_DATA / "con.ode").read_bytes()
+    con = (COMPOSE_DATA / "contraction.ode").read_bytes()
     write_checkout(
         root,
         [
