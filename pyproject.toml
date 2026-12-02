@@ -31,7 +31,7 @@ docs = [
   "numpy",
   "crossbridge>=0.6",
 ]
-dev = ["pre-commit", "odezoo[test,docs]"]
+dev = ["pre-commit", "bump-my-version", "odezoo[test,docs]"]
 
 [project.urls]
 Homepage = "https://github.com/ComputationalPhysiology/odezoo"
@@ -84,3 +84,20 @@ convention = "numpy"
 [tool.mypy]
 files = ["src/odezoo", "tests"]
 ignore_missing_imports = true
+
+
+[tool.bumpversion]
+allow_dirty = false
+commit = true
+message = "Bump version: {current_version} → {new_version}"
+tag = true
+sign_tags = false
+tag_name = "v{new_version}"
+tag_message = "Bump version: {current_version} → {new_version}"
+current_version = "0.2.0"
+
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
