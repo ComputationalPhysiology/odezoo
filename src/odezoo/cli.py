@@ -15,7 +15,7 @@ from collections.abc import Callable, Sequence
 from contextlib import nullcontext
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import __version__, api
 from .cache import Cache, cache_dir
@@ -24,6 +24,9 @@ from .registry import ENV_VAR as REGISTRY_ENV_VAR
 from .registry import build, resolve_commit
 from .schema import CATEGORIES, FORMATS, model_to_dict
 from .search import VALUE_FIELDS
+
+if TYPE_CHECKING:
+    from .maintain.add import Outcome
 
 Handler = Callable[[argparse.Namespace], int]
 
@@ -448,14 +451,54 @@ def _registry_add_url(args: argparse.Namespace) -> int:
         http=http.client(),
         dry_run=args.dry_run,
     )
+    _print_outcome(o, dry_run=args.dry_run)
+    return 0
+
+
+def _registry_add_composition(args: argparse.Namespace) -> int:
+    """Run `odezoo registry add composition`: compose models of the checkout as a version
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        The parsed command line
+
+    Returns
+    -------
+    int
+        The exit code, 0
+    """
+    from .maintain.compose import add_composition, read_recipe
+
+    o = add_composition(
+        _registry_root(args),
+        args.id,
+        read_recipe(Path(args.recipe)),
+        license=args.license,
+        name=args.name,
+        description=args.description,
+    )
+    _print_outcome(o)
+    return 0
+
+
+def _print_outcome(o: Outcome, *, dry_run: bool = False) -> None:
+    """Print what adding a version did, such as `Added model <id> (<version>); <detail>`
+
+    Parameters
+    ----------
+    o : Outcome
+        What was done
+    dry_run : bool, optional
+        Whether it was only said what would be done, by default False
+    """
     verb = {"added model": "model", "added version": "version"}.get(o.action)
     if verb is None:
         print(f"Unchanged {o.id}: {o.detail}")
     else:
-        prefix = "Would add" if args.dry_run else "Added"
+        prefix = "Would add" if dry_run else "Added"
         detail = f"; {o.detail}" if o.detail else ""
         print(f"{prefix} {verb} {o.id} ({o.version}){detail}")
-    return 0
 
 
 def _filter_options(parser: argparse.ArgumentParser) -> None:
@@ -635,6 +678,18 @@ def build_parser() -> argparse.ArgumentParser:
     url.add_argument(
         "--dry-run", action="store_true", help="say what would be added; write nothing"
     )
+    composition = _command(
+        add, "composition", "compose models of the checkout with gotranx", _registry_add_composition
+    )
+    composition.add_argument("id", metavar="ID", help="the model to add it to, or to make")
+    composition.add_argument(
+        "recipe", metavar="RECIPE", help="a .toml file: time_unit, glue, parts and splits"
+    )
+    composition.add_argument(
+        "--license", required=True, metavar="SPDX", help="one of the parts' licences"
+    )
+    composition.add_argument("--name", metavar="TEXT", help="a new model's name")
+    composition.add_argument("--description", metavar="TEXT", help="a new model's description")
     return parser
 
 

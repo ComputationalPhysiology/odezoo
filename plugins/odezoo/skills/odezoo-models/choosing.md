@@ -59,6 +59,9 @@ model as ok, failed (with the stage and the error) or timed out, and each model'
 result. Not every registry file loads ([gotchas.md](gotchas.md)): leave a failing model out of the
 candidates, or name it with the failure and an alternative.
 
+For a coupled EP and contraction model, look in the category `excitation_contraction_coupling`;
+each version lists its splits.
+
 ## What "reviewed" means
 
 `reviewed = true` means someone has run the model and compared it with its paper. It does not mean
@@ -98,10 +101,12 @@ state.
 | Sinoatrial node (rabbit) | `zhang_2000`, `dokos_1996`, `demir_1999` |
 | Animal ventricle | guinea pig `luo_rudy_1991`, `faber_rudy_2000`; canine `fox_2002`, `hund_rudy_2004` (times out); rabbit `puglisi_bers_2001` (unreviewed; does not load); rat `pandit_2001`; mouse `bondarenko_2004`, `wang_sobie_2008` |
 | Contraction (myofilament) | `land_2017` (human, 7 states, used with O'Hara-Rudy/ToR-ORd), `lewalle_2024`, `rice_2008` (rat), `tran_2010`, `tewari_2016`, `marzban_2020`, `rdq20_mf`, `musgrave_2025` (atrial) |
+| EP and contraction, composed | `torord_dyn_cl_land_2017` (52, GPL) and `ohara_rudy_2011_land_2017` (48), added after odezoo 0.2: the EP model and `land_2017` coupled both ways, in ms, with Land not calibrated; each version lists how to split it for a tissue model |
 | Circulation | `regazzoni_2022` (closed loop, four chambers, 12 states) |
 
 The contraction and circulation models are gotranx `.ode` files in seconds; most electrophysiology
-models are CellML in milliseconds ([gotchas.md](gotchas.md)). The crossbridge-models skill (or
+models are CellML in milliseconds ([gotchas.md](gotchas.md)); the composed ones are `.ode` files in
+milliseconds. The crossbridge-models skill (or
 https://computationalphysiology.github.io/crossbridge) covers the contraction models in depth.
 
 Not in the registry: say so, and offer the closest model that is, or a CellML file from the Physiome

@@ -1,0 +1,5 @@
+parameters("con", lmbda = 1.0, dLambda = ScalarParam(0.0, unit="1/ms"))
+expressions("con")
+replace Ca = 1000.0*ep.cai
+replace SL = lmbda*SL0
+replace dSL = 1000.0*dLambda*SL0

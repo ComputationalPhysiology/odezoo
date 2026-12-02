@@ -1,0 +1,5 @@
+parameters("ep", k = 0.1, cai0 = 0.0001)
+states("ep", v = -80.0, cai = 0.0001)
+expressions("ep")
+dv_dt = -k*(v + 80.0)
+dcai_dt = -k*(cai - cai0)

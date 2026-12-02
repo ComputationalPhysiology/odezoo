@@ -115,6 +115,35 @@ Then read the `.ode` file before generating code:
 Loading with gotranx's default singularity guards can take much longer than without for some models;
 see [gotchas.md](gotchas.md).
 
+
+## A composed model, and splitting it
+
+A composed model (category `excitation_contraction_coupling`, such as `torord_dyn_cl_land_2017`)
+is an EP model and `land_2017` coupled both ways by a glue file into one `.ode` file, in ms. It is
+fetched like any other version. `odezoo info torord_dyn_cl_land_2017` shows how it was composed
+(the parts, renames and glue) and its splits: ways to cut it in two for a tissue solver that
+runs the EP and the mechanics apart. Each split is the arguments of gotranx's `ODE.split` (needs
+gotranx 2.11 or later):
+
+```python
+import gotranx
+import odezoo
+
+path = odezoo.get("torord_dyn_cl_land_2017", version="v1")
+version = odezoo.model("torord_dyn_cl_land_2017").version("v1")
+split = version.splits["cai"]  # calcium to mechanics, troponin's flux back to EP
+ode = gotranx.load_ode(path).split("mechanics", split.inputs, split.outputs)
+```
+
+`version.composition.parts` names the models it was made of, and `split.description` says what
+crosses. Before using one, tell the user:
+
+- Land's parameters are not calibrated to the EP model (the description says which paper's
+  calibration it leaves out); set them where the model is used.
+- A tissue solver sets the stretch `lmbda` (1 at rest) and its rate `dLambda` (in 1/ms); `Ta` is
+  the active tension in kPa.
+- Land's `a`, `h` and `dLambda` are renamed `a_land`, `h_land` and `dLambda_land`.
+
 ## Handing the file to a tissue solver
 
 None of them reads CellML: convert to `.ode` first. Then it depends on the solver and how it is

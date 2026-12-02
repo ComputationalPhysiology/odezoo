@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 from urllib.parse import quote
@@ -82,6 +82,15 @@ SOURCE_FIELDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "url": (("url",), ()),
 }
 
+# The time units a composition and its parts may be in.
+TIME_UNITS: tuple[str, ...] = ("ms", "s")
+# The names of a composition's parts, and of the names a part renames.
+IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+COMPOSITION_FIELDS = ("time_unit", "glue", "glue_sha256", "gotranx", "myokit", "parts")
+PART_FIELDS = ("name", "model", "version", "time_unit", "rename")
+SPLIT_FIELDS = ("description", "inputs", "outputs")
+
 PAPER_FIELDS = ("title", "authors", "journal", "year", "doi", "pubmed")
 VERSION_FIELDS = (
     "id",
@@ -93,6 +102,8 @@ VERSION_FIELDS = (
     "derived_from",
     "added",
     "notes",
+    "composition",
+    "splits",
 )
 MODEL_FIELDS = (
     "id",
@@ -223,6 +234,79 @@ class Source:
 
 
 @dataclass(frozen=True)
+class Part:
+    """One model a composition is made of
+
+    Attributes
+    ----------
+    name : str
+        The part's name in the glue file, such as `ep`
+    model : str
+        The id of the odezoo model the part is
+    version : str
+        The id of that model's version
+    time_unit : str
+        The unit of time the part is written in, `ms` or `s`
+    rename : Mapping[str, str]
+        Names to give to the part's variables, from the old name to the new one
+    """
+
+    name: str
+    model: str
+    version: str
+    time_unit: str
+    rename: Mapping[str, str] = field(default_factory=dict, hash=False)
+
+
+@dataclass(frozen=True)
+class Composition:
+    """How a version's file was made from other models, which does not change once released
+
+    Attributes
+    ----------
+    time_unit : str
+        The unit of time the composed model is written in, `ms` or `s`
+    glue : str
+        The name of the glue file, `<version id>.glue.ode`
+    glue_sha256 : str
+        The sha256 of the glue file, so that it cannot be edited once released
+    gotranx : str
+        The version of gotranx that composed the file; `registry check` composes again with
+        it or a later one
+    parts : tuple[Part, ...]
+        The models that were composed, at least two
+    myokit : str | None
+        The version of myokit that converted a CellML part, if one was; likewise a lower bound
+    """
+
+    time_unit: str
+    glue: str
+    glue_sha256: str
+    gotranx: str
+    parts: tuple[Part, ...]
+    myokit: str | None = None
+
+
+@dataclass(frozen=True)
+class Split:
+    """How to split a version's file in two for a tissue model, in gotranx's `ODE.split`
+
+    Attributes
+    ----------
+    inputs : tuple[str, ...]
+        What crosses into the split-off component
+    outputs : tuple[str, ...]
+        What crosses out of it
+    description : str | None
+        In a sentence, what crosses
+    """
+
+    inputs: tuple[str, ...]
+    outputs: tuple[str, ...]
+    description: str | None = None
+
+
+@dataclass(frozen=True)
 class Version:
     """One version of a model: a file, identified by its sha256
 
@@ -246,6 +330,10 @@ class Version:
         The id of the version this one was edited from
     notes : str | None
         What was changed, and why
+    composition : Composition | None
+        How the file was made from other models, if it was
+    splits : Mapping[str, Split]
+        Ways to split the file for a tissue model, by name; may be corrected after release
     """
 
     id: str
@@ -257,6 +345,8 @@ class Version:
     source: Source | None = None
     derived_from: str | None = None
     notes: str | None = None
+    composition: Composition | None = None
+    splits: Mapping[str, Split] = field(default_factory=dict, hash=False)
 
     @property
     def ext(self) -> str:
@@ -278,8 +368,8 @@ class Model:
         Categories from `CATEGORIES`, PMR's top-level ones
     reviewed : bool
         True once a maintainer has run the model and compared it with the paper
-    paper : Paper
-        The paper that describes the model
+    paper : Paper | None
+        The paper that describes the model; None for a model whose versions are all compositions
     versions : tuple[Version, ...]
         Every version, oldest first
     family : str | None
@@ -302,7 +392,7 @@ class Model:
     name: str
     categories: tuple[str, ...]
     reviewed: bool
-    paper: Paper
+    paper: Paper | None
     versions: tuple[Version, ...]
     family: str | None = None
     description: str | None = None
@@ -741,6 +831,191 @@ def _source(f: _Fields) -> Source:
     return Source(type=type, **values)
 
 
+def _identifier(f: _Fields, key: str, value: str) -> None:
+    """Check that `value`, the field `key`, is a name gotranx accepts
+
+    Parameters
+    ----------
+    f : _Fields
+        The table the field is in
+    key : str
+        The field
+    value : str
+        Its value
+
+    Raises
+    ------
+    RegistryError
+        If `value` is not a letter or underscore followed by letters, digits and underscores
+    """
+    if not IDENTIFIER.fullmatch(value):
+        raise f.error(key, f"{value!r} must match {IDENTIFIER.pattern}")
+
+
+def _part(f: _Fields) -> Part:
+    """Read one `[[versions.composition.parts]]` table
+
+    Parameters
+    ----------
+    f : _Fields
+        The table
+
+    Returns
+    -------
+    Part
+        The part
+
+    Raises
+    ------
+    RegistryError
+        At the first broken rule: a name that is not an identifier, a model or version id of the
+        wrong form, an unknown time unit, or a rename that is not identifiers to identifiers or
+        gives two names the same new one
+    """
+    f.only(PART_FIELDS)
+    name = f.required_string("name")
+    _identifier(f, "name", name)
+    model = f.required_string("model")
+    if not MODEL_ID.fullmatch(model):
+        raise f.error("model", f"{model!r} must match {MODEL_ID.pattern}")
+    version = f.required_string("version")
+    if not VERSION_ID.fullmatch(version):
+        raise f.error("version", f"{version!r} must match {VERSION_ID.pattern}")
+    time_unit = f.required_string("time_unit")
+    if time_unit not in TIME_UNITS:
+        raise f.error("time_unit", f"must be {' or '.join(TIME_UNITS)}, not {time_unit!r}")
+    rename: dict[str, str] = {}
+    table = f.table("rename")
+    if table is not None:
+        for old, new in table.data.items():
+            _identifier(table, old, old)
+            if not isinstance(new, str):
+                raise table.error(old, "must be a string")
+            _identifier(table, old, new)
+            clash = next((o for o, n in rename.items() if n == new), None)
+            if clash is not None:
+                raise table.error(old, f"renames two names to {new!r}, {clash} and {old}")
+            rename[old] = new
+    return Part(name=name, model=model, version=version, time_unit=time_unit, rename=rename)
+
+
+def parse_parts(data: Any, *, where: str, prefix: str) -> tuple[Part, ...]:
+    """Read a composition's parts
+
+    Parameters
+    ----------
+    data : Any
+        The list of part tables, as `tomllib` or `json` parsed it
+    where : str
+        The file it comes from, for error messages
+    prefix : str
+        The list's own field name, such as `versions[0].composition.parts`
+
+    Returns
+    -------
+    tuple[Part, ...]
+        The parts, in order
+
+    Raises
+    ------
+    RegistryError
+        If `data` is not a list of at least two part tables, a part breaks a rule, or two parts
+        have the same name
+    """
+    if not isinstance(data, (list, tuple)):
+        raise RegistryError("is required, a list of tables", where=where, field=prefix)
+    parts = tuple(_part(_Fields(item, where, f"{prefix}[{i}]")) for i, item in enumerate(data))
+    if len(parts) < 2:
+        raise RegistryError("needs at least two parts", where=where, field=prefix)
+    names = [p.name for p in parts]
+    for i, name in enumerate(names):
+        if names.index(name) != i:
+            raise RegistryError(
+                f"part name {name!r} is used twice", where=where, field=f"{prefix}[{i}].name"
+            )
+    return parts
+
+
+def _composition(f: _Fields) -> Composition:
+    """Read a `[versions.composition]` table
+
+    Parameters
+    ----------
+    f : _Fields
+        The table
+
+    Returns
+    -------
+    Composition
+        The composition
+
+    Raises
+    ------
+    RegistryError
+        At the first broken rule: an unknown field or time unit, a missing gotranx version, a
+        missing or malformed glue sha256, or a broken part
+    """
+    f.only(COMPOSITION_FIELDS)
+    time_unit = f.required_string("time_unit")
+    if time_unit not in TIME_UNITS:
+        raise f.error("time_unit", f"must be {' or '.join(TIME_UNITS)}, not {time_unit!r}")
+    glue = f.required_string("glue")
+    glue_sha256 = f.required_string("glue_sha256")
+    if not SHA256.fullmatch(glue_sha256):
+        raise f.error("glue_sha256", "must be 64 lowercase hex characters")
+    return Composition(
+        time_unit=time_unit,
+        glue=glue,
+        glue_sha256=glue_sha256,
+        gotranx=f.required_string("gotranx"),
+        myokit=f.string("myokit"),
+        parts=parse_parts(f.data.get("parts"), where=f.where, prefix=f.name("parts")),
+    )
+
+
+def parse_splits(data: Any, *, where: str, prefix: str) -> dict[str, Split]:
+    """Read a version's splits
+
+    Parameters
+    ----------
+    data : Any
+        The table of split tables, by name, or None for none
+    where : str
+        The file it comes from, for error messages
+    prefix : str
+        The table's own field name, such as `versions[0].splits`
+
+    Returns
+    -------
+    dict[str, Split]
+        The splits, by name
+
+    Raises
+    ------
+    RegistryError
+        If a name does not match `MODEL_ID`, a split has an unknown field, or its `inputs` or
+        `outputs` is empty
+    """
+    if data is None:
+        return {}
+    table = _Fields(data, where, prefix)
+    splits = {}
+    for name, value in table.data.items():
+        if not MODEL_ID.fullmatch(name):
+            raise table.error("", f"split name {name!r} must match {MODEL_ID.pattern}")
+        f = _Fields(value, where, f"{prefix}.{name}")
+        f.only(SPLIT_FIELDS)
+        lists = {}
+        for key in ("inputs", "outputs"):
+            lists[key] = f.strings(key, required=True)
+            if not lists[key]:
+                raise f.error(key, "needs at least one name")
+        splits[name] = Split(
+            inputs=lists["inputs"], outputs=lists["outputs"], description=f.string("description")
+        )
+    return splits
+
+
 def _version(f: _Fields) -> Version:
     """Read one `[[versions]]` table
 
@@ -788,6 +1063,27 @@ def _version(f: _Fields) -> Version:
             "license",
             f"{license} does not allow a copy here; leave out file and fetch from the source",
         )
+    composition_fields = f.table("composition")
+    composition = None
+    if composition_fields is not None:
+        if format != "ode" or file is None:
+            raise f.error("composition", "needs format ode and a file: a composition makes a .ode")
+        if source is not None:
+            raise f.error("composition", "has no source: odezoo made the file")
+        composition = _composition(composition_fields)
+        if composition.glue != f"{id}.glue.ode":
+            raise composition_fields.error("glue", f"must be {id}.glue.ode, the version id")
+    splits = parse_splits(f.data.get("splits"), where=f.where, prefix=f.name("splits"))
+    if splits and format != "ode":
+        raise f.error("splits", "are for .ode versions: gotranx splits only an .ode file")
+    if splits and file is None:
+        raise f.error(
+            "splits", "need a file kept here: registry check tries them only on the checkout's"
+        )
+    parts = {p.name for p in composition.parts} if composition else set()
+    for name in splits:
+        if name in parts:
+            raise f.error(f"splits.{name}", f"{name!r} is the name of a part")
     return Version(
         id=id,
         format=format,
@@ -798,6 +1094,8 @@ def _version(f: _Fields) -> Version:
         source=source,
         derived_from=f.string("derived_from"),
         notes=f.string("notes"),
+        composition=composition,
+        splits=splits,
     )
 
 
@@ -849,15 +1147,20 @@ def parse_model(data: Mapping[str, Any], *, where: str) -> Model:
     if species is not None and species != species.lower():
         raise f.error("species", "must be lowercase")
 
-    paper_fields = f.table("paper", required=True)
-    assert paper_fields is not None
-    paper = _paper(paper_fields, with_note=False)
+    paper_fields = f.table("paper")
+    paper = None if paper_fields is None else _paper(paper_fields, with_note=False)
     references = tuple(_paper(t, with_note=True) for t in f.tables("references"))
 
     version_tables = f.tables("versions")
     if not version_tables:
         raise f.error("versions", "needs at least one version")
     versions = tuple(_version(t) for t in version_tables)
+    composed = [v for v in versions if v.composition is not None]
+    if paper is None and len(composed) < len(versions):
+        raise f.error("paper", "is required, unless every version is a composition")
+    description = f.string("description")
+    if composed and description is None:
+        raise f.error("description", "is required for a composed model")
     ids = [v.id for v in versions]
     hashes = [v.sha256 for v in versions]
     for i, v in enumerate(versions):
@@ -882,7 +1185,7 @@ def parse_model(data: Mapping[str, Any], *, where: str) -> Model:
         paper=paper,
         versions=versions,
         family=family,
-        description=f.string("description"),
+        description=description,
         keywords=keywords,
         species=species,
         cell_type=f.string("cell_type"),
@@ -952,6 +1255,64 @@ def _source_to_dict(source: Source) -> dict[str, Any]:
     )
 
 
+def _composition_to_dict(composition: Composition) -> dict[str, Any]:
+    """Return the dict form of a composition, as in `model.toml`
+
+    Parameters
+    ----------
+    composition : Composition
+        The composition
+
+    Returns
+    -------
+    dict[str, Any]
+        The fields that are set, with the parts in order
+    """
+    return _without_empty(
+        {
+            "time_unit": composition.time_unit,
+            "glue": composition.glue,
+            "glue_sha256": composition.glue_sha256,
+            "gotranx": composition.gotranx,
+            "myokit": composition.myokit,
+            "parts": [
+                _without_empty(
+                    {
+                        "name": p.name,
+                        "model": p.model,
+                        "version": p.version,
+                        "time_unit": p.time_unit,
+                        "rename": dict(p.rename) or None,
+                    }
+                )
+                for p in composition.parts
+            ],
+        }
+    )
+
+
+def _split_to_dict(split: Split) -> dict[str, Any]:
+    """Return the dict form of a split, as in `model.toml`
+
+    Parameters
+    ----------
+    split : Split
+        The split
+
+    Returns
+    -------
+    dict[str, Any]
+        The fields that are set
+    """
+    return _without_empty(
+        {
+            "description": split.description,
+            "inputs": list(split.inputs),
+            "outputs": list(split.outputs),
+        }
+    )
+
+
 def version_to_dict(version: Version) -> dict[str, Any]:
     """Return the dict form of a version, as in `model.toml`
 
@@ -963,7 +1324,8 @@ def version_to_dict(version: Version) -> dict[str, Any]:
     Returns
     -------
     dict[str, Any]
-        The fields that are set, with `added` as a `YYYY-MM-DD` string
+        The fields that are set, with `added` as a `YYYY-MM-DD` string; `composition` and
+        `splits` come after `source`
     """
     return _without_empty(
         {
@@ -976,6 +1338,11 @@ def version_to_dict(version: Version) -> dict[str, Any]:
             "added": version.added.isoformat(),
             "notes": version.notes,
             "source": None if version.source is None else _source_to_dict(version.source),
+            "composition": (
+                None if version.composition is None else _composition_to_dict(version.composition)
+            ),
+            "splits": {name: _split_to_dict(split) for name, split in version.splits.items()}
+            or None,
         }
     )
 
@@ -1005,7 +1372,7 @@ def model_to_dict(model: Model) -> dict[str, Any]:
             "cell_type": model.cell_type,
             "reviewed": model.reviewed,
             "default_version": model.default_version,
-            "paper": _paper_to_dict(model.paper),
+            "paper": None if model.paper is None else _paper_to_dict(model.paper),
             "references": [_paper_to_dict(p) for p in model.references],
             "versions": [version_to_dict(v) for v in model.versions],
         }

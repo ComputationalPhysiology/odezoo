@@ -95,7 +95,8 @@ A flag beats its environment variable.
 
 Each model is a folder under `models/` with a `model.toml` and the files it keeps a copy of.
 `odezoo registry check` checks a checkout, and `odezoo registry add version ID FILE
---derived-from V` adds an edited file as a new version.
+--derived-from V` adds an edited file as a new version, and `odezoo registry add composition`
+adds a model composed from others (see `docs/compositions.md`).
 
 `odezoo registry add url URL --id ID [--license SPDX]` downloads a file and adds it, as a new model
 or a new version of one. GitHub and PMR URLs are pinned to a commit (for PMR, use the file's

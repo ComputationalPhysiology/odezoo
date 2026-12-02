@@ -4,9 +4,10 @@ import json
 import sys
 
 import pytest
-from helpers import CELLML_BYTES, make_model, run, write_checkout
+from helpers import CELLML_BYTES, composition_dict, make_model, run, write_checkout
 
 from odezoo.cli import main
+from odezoo.schema import parse_model
 
 
 def test_help_exits_0():
@@ -93,3 +94,34 @@ def test_text_a_windows_console_cannot_encode_is_replaced(monkeypatch, tmp_path,
     assert main(["--registry", str(root), *command]) == 0
     sys.stdout.flush()
     assert b"(?-gate)" in buffer.getvalue()
+
+
+def test_info_shows_how_a_model_was_composed(tmp_path, capsys):
+    data = composition_dict()
+    del data["paper"]
+    root = write_checkout(tmp_path, [(parse_model(data, where="t"), {})])
+    code, out, _ = run(capsys, "--registry", str(root), "info", "torord_dyn_cl_land_2017")
+    assert code == 0
+    for words in [
+        "Composition of v1",
+        "torord_dyn_cl",
+        "github-11e463d",
+        "a → a_land",
+        "v1.glue.ode",
+        "gotranx 2.11.0",
+        "Splits of v1",
+        "zeta",
+        "S, W",
+        "Zs, Zw, Ta",
+    ]:
+        assert words in out
+    assert "Paper" not in out
+
+
+def test_list_and_search_take_a_model_without_a_paper(tmp_path, capsys):
+    data = composition_dict()
+    del data["paper"]
+    root = write_checkout(tmp_path, [(parse_model(data, where="t"), {})])
+    assert run(capsys, "--registry", str(root), "list")[0] == 0
+    code, out, _ = run(capsys, "--registry", str(root), "search", "land", "--ids")
+    assert code == 0 and out.split() == ["torord_dyn_cl_land_2017"]

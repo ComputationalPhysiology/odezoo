@@ -5,6 +5,7 @@ import json
 from dataclasses import replace
 from datetime import date
 
+import helpers
 from helpers import REPO, make_model
 
 from odezoo.registry import Registry
@@ -227,3 +228,52 @@ def test_simulations_page_lists_failures_first():
 def test_simulations_page_without_status():
     text = model_pages.simulations_page(registry(br), None)
     assert "did not run" in text
+
+
+def test_composition_section(tmp_path):
+    comp = helpers.make_composition()
+    folder = tmp_path / comp.id
+    folder.mkdir()
+    (folder / "v1.glue.ode").write_text("replace Ca = 1000.0*ep.cai\n", encoding="utf-8")
+    reg = registry(comp, make_model(id="torord_dyn_cl"), make_model(id="land_2017"))
+    text = model_pages.model_page(comp, reg, models_dir=tmp_path)
+    assert "## How `v1` was composed" in text
+    assert "[torord_dyn_cl](./torord_dyn_cl.md)" in text and "github-11e463d" in text
+    assert "`a` → `a_land`" in text
+    assert "gotranx 2.11.0" in text
+    assert "replace Ca = 1000.0*ep.cai" in text
+    assert f"/{COMMIT}/models/{comp.id}/v1.glue.ode" in text
+    assert "## Splits of `v1`" in text
+    assert "| zeta | S, W | Zs, Zw, Ta |" in text
+    # Without the file, or a checkout, the section says so
+    assert "not in this checkout" in model_pages.model_page(comp, reg, models_dir=tmp_path / "x")
+    assert "not in this checkout" in model_pages.model_page(comp, reg, models_dir=None)
+
+
+def test_composition_fence_outgrows_backticks_in_the_glue(tmp_path):
+    comp = helpers.make_composition()
+    (tmp_path / comp.id).mkdir()
+    (tmp_path / comp.id / "v1.glue.ode").write_text("a ```` b\n", encoding="utf-8")
+    text = model_pages.model_page(comp, registry(comp), models_dir=tmp_path)
+    assert "`````\na ```` b\n`````" in text
+
+
+def test_page_without_a_paper():
+    comp = helpers.make_composition(paper=None)
+    text = model_pages.model_page(comp, registry(comp), models_dir=None)
+    assert "**Paper**" not in text
+    assert "**Composed from**: [torord_dyn_cl](./torord_dyn_cl.md) `github-11e463d`" in text
+    assert "their pages cite their papers" in text
+
+
+def test_bibtex_and_search_skip_a_missing_paper():
+    comp = helpers.make_composition(paper=None)
+    reg = registry(comp, br)
+    assert "torord_dyn_cl_land_2017" not in model_pages.bibtex(reg)
+    entry = next(d for d in model_pages.search_data(reg, "") if d["id"] == comp.id)
+    assert entry["year"] is None and entry["authors"] == []
+
+
+def test_driven_by_names_the_coupling_category():
+    assert "excitation_contraction_coupling" in model_pages.DRIVEN_BY
+    assert "fixed sarcomere length" in model_pages.DRIVEN_BY["excitation_contraction_coupling"]

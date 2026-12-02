@@ -42,6 +42,8 @@ every supported Python, so mind paths, encodings and line endings.
   then fill in its `model.toml`.
 - A model file is never changed in place. A changed file is a new version:
   `odezoo --registry . registry add version ID FILE --derived-from V`.
+- A model composed from others is added with `odezoo --registry . registry add composition`;
+  see [Composed models](docs/compositions.md).
 - `odezoo --registry . registry check` must pass before you commit.
 
 ## The documentation
@@ -67,7 +69,8 @@ each in its own process with a time limit (`--timeout`, 300 s), and writes a fig
 out the step (and the last argument of `generate_model_pages.py`) gives pages that say the
 simulation did not run. A model that fails is reported on its page and on the simulations page,
 never as an error. CI runs the tool's tests in the docs job, the one job with gotranx installed:
-`python3 -m pytest tests/test_simulate_models.py tests/test_model_pages.py`.
+`python3 -m pytest tests/test_simulate_models.py tests/test_model_pages.py
+tests/test_compose.py`.
 
 All `myst` commands run in `docs/`, with Node told to prefer IPv4. Otherwise the theme server and
 the content server may each take a different `localhost` and fail to find each other ("No site

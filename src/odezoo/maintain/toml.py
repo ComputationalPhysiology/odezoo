@@ -21,7 +21,7 @@ def _value(key: str, value: Any) -> str:
     key : str
         The value's field; `added` holds an ISO date string, which is written as a bare date
     value : Any
-        A boolean, an integer, a string, or a list of them
+        A boolean, an integer, a string, a list of them, or a `rename` dict of strings
 
     Returns
     -------
@@ -44,14 +44,19 @@ def _value(key: str, value: Any) -> str:
         return json.dumps(value, ensure_ascii=False)
     if isinstance(value, list):
         return "[" + ", ".join(_value("", item) for item in value) + "]"
+    if key == "rename" and isinstance(value, dict):  # an inline table of identifiers
+        pairs = ", ".join(f"{old} = {_value('', new)}" for old, new in value.items())
+        return "{ " + pairs + " }" if pairs else "{}"
     raise TypeError(f"cannot write {key} = {value!r} as TOML")
 
 
-def _is_table(value: Any) -> bool:
+def _is_table(key: str, value: Any) -> bool:
     """Tell whether a value is written as a table (or array of tables) rather than inline
 
     Parameters
     ----------
+    key : str
+        The value's field; a `rename` dict is written inline
     value : Any
         A value from the dict form of a model
 
@@ -60,6 +65,8 @@ def _is_table(value: Any) -> bool:
     bool
         True for a dict, or a list of dicts that is not empty
     """
+    if key == "rename":
+        return False
     return isinstance(value, dict) or (
         isinstance(value, list) and bool(value) and isinstance(value[0], dict)
     )
@@ -78,11 +85,16 @@ def _pairs(table: Mapping[str, Any]) -> list[str]:
     list[str]
         One line per field, in the table's order
     """
-    return [f"{key} = {_value(key, value)}" for key, value in table.items() if not _is_table(value)]
+    return [
+        f"{key} = {_value(key, value)}" for key, value in table.items() if not _is_table(key, value)
+    ]
 
 
 def _version_lines(version: Mapping[str, Any]) -> list[str]:
-    """Write one version as a `[[versions]]` table, then its `[versions.source]` if it has one
+    """Write one version as a `[[versions]]` table, then the tables nested in it
+
+    The nested tables come in this order: `[versions.source]`, `[versions.composition]`, one
+    `[[versions.composition.parts]]` per part, and one `[versions.splits.<name>]` per split.
 
     Parameters
     ----------
@@ -97,6 +109,13 @@ def _version_lines(version: Mapping[str, Any]) -> list[str]:
     lines = ["[[versions]]", *_pairs(version)]
     if "source" in version:
         lines += ["", "[versions.source]", *_pairs(version["source"])]
+    if "composition" in version:
+        composition = version["composition"]
+        lines += ["", "[versions.composition]", *_pairs(composition)]
+        for part in composition["parts"]:
+            lines += ["", "[[versions.composition.parts]]", *_pairs(part)]
+    for name, split in version.get("splits", {}).items():
+        lines += ["", f"[versions.splits.{name}]", *_pairs(split)]
     return lines
 
 

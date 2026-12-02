@@ -161,18 +161,21 @@ def calcium(model_id: str) -> Calcium | None:
     return periodic
 
 
-def load(path: Path) -> tuple[Any, float]:
+def load(path: Path, time_unit: str | None = None) -> tuple[Any, float]:
     """Load a model file with gotranx
 
     Parameters
     ----------
     path : Path
         A `.cellml` or `.ode` file
+    time_unit : str | None, optional
+        The time unit of an `.ode` file, `s` or `ms`, by default `None`: seconds. A composition
+        records its own.
 
     Returns
     -------
     tuple[Any, float]
-        The gotranx ODE, and the seconds in one of its time units (`.ode` files are in seconds)
+        The gotranx ODE, and the seconds in one of its time units (an `.ode` file's is `time_unit`)
 
     Raises
     ------
@@ -198,7 +201,7 @@ def load(path: Path) -> tuple[Any, float]:
                 converted = Path(folder) / f"{path.stem}.ode"
                 myokit_to_gotran(model).save(converted)
                 return gotranx.load_ode(converted), seconds
-        return gotranx.load_ode(path), 1.0
+        return gotranx.load_ode(path), {"ms": 1e-3}.get(time_unit or "s", 1.0)
     except SimulationError:
         raise
     except Exception as e:
@@ -360,6 +363,11 @@ _PANELS: dict[str, list[tuple[str, list[str]]]] = {
         ("Cytosolic Ca", ["Ca_i", "Cai", "Ca_i_free", "Ca_myo"]),
     ],
     "myofilament_mechanics": [("Ca (input)", ["Ca"]), ("Active tension", ["Ta"])],
+    "excitation_contraction_coupling": [
+        ("Membrane voltage", ["V", "Vm", "V_m", "E"]),
+        ("Cytosolic Ca", ["Ca_i", "Cai", "Ca_i_free", "Ca_myo"]),
+        ("Active tension", ["Ta"]),
+    ],
 }
 
 
@@ -376,10 +384,11 @@ def panels(trace: Trace, category: str) -> list[tuple[str, list[str]]]:
     Returns
     -------
     list[tuple[str, list[str]]]
-        Per panel, its title and the names it plots. A panel whose variables the model lacks is
-        left out; one panel of the first four states is added when the category's main variable
-        (voltage, tension) is missing or no panel is left. The panel `PV_LOOP`
-        plots its second name against its first.
+        Per panel, its title and the names it plots, matched regardless of case, but a name as
+        written before one that differs from it only in case. A panel whose variables the model
+        lacks is left out; one panel of the first four states is added when the category's main
+        variable (voltage, tension) is missing or no panel is left. The panel `PV_LOOP` plots its
+        second name against its first.
     """
     lower = {name.lower(): name for name in trace.values}
     chosen: list[tuple[str, list[str]]] = []
@@ -391,7 +400,15 @@ def panels(trace: Trace, category: str) -> list[tuple[str, list[str]]]:
             chosen.append(("Pressures", pressures))
     expected = _PANELS.get(category, [])
     for title, candidates in expected:
-        found = next((lower[c.lower()] for c in candidates if c.lower() in lower), None)
+        # A name as written comes first: O'Hara-Rudy's `ta` (Ito) is not Land's `Ta`.
+        found = next(
+            (
+                c if c in trace.values else lower[c.lower()]
+                for c in candidates
+                if c.lower() in lower
+            ),
+            None,
+        )
         if found is not None:
             chosen.append((title, [found]))
     # Without its main variable (a voltage not called V, a tension not called Ta), a model's
@@ -459,6 +476,8 @@ class Job:
         The model's first category, which chooses the plots
     title : str
         The figure's title
+    time_unit : str | None, optional
+        The time unit of a composition, `ms` or `s`, by default `None`: not a composition
     """
 
     id: str
@@ -466,6 +485,7 @@ class Job:
     path: Path | None
     category: str
     title: str
+    time_unit: str | None = None
 
 
 @dataclass
@@ -521,7 +541,8 @@ def jobs(registry: Any, models_dir: Path) -> list[Job]:
         model = registry.models[model_id]
         version = choose_version(model)
         path = models_dir / model_id / version.file if version.file else None
-        result.append(Job(model_id, version.id, path, model.categories[0], model.name))
+        unit = version.composition.time_unit if version.composition else None
+        result.append(Job(model_id, version.id, path, model.categories[0], model.name, unit))
     return result
 
 
@@ -555,7 +576,7 @@ def run_one(job: Job, out_dir: Path) -> Outcome:
     try:
         if job.path is None or not job.path.is_file():
             raise SimulationError("load", "the checkout has no copy of this version")
-        ode, seconds_per_unit = load(job.path)
+        ode, seconds_per_unit = load(job.path, job.time_unit)
         trace = simulate(ode, seconds_per_unit, calcium=calcium(job.id))
         figure = f"{job.id}.png"
         try:

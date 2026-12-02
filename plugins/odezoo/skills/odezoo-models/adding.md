@@ -63,6 +63,29 @@ odezoo --registry . registry add version ID FILE --derived-from V --notes "what 
 It gets the next id (`v1`, `v2`, ...) and takes the licence of `--derived-from` unless `--license`
 is given.
 
+## A composed model
+
+Two registry models, such as a cell model and a contraction model, coupled by a gotranx glue file
+(needs `pip install 'odezoo[compose]'`):
+
+```bash
+odezoo --registry . registry add composition ID RECIPE --license SPDX --name TEXT --description TEXT
+```
+
+The recipe is TOML: `time_unit`, `glue` (path, relative to the recipe), `[[parts]]` (`name`,
+`model`, `version`, `time_unit`, `rename`) and optional `[splits.<name>]` (`description`,
+`inputs`, `outputs`). `--license` is one of the parts'. Leave out `glue_sha256`, `gotranx` and
+`myokit`: the command records the glue's sha256 and the installed tools' versions. It writes
+`v<n>.ode`, `v<n>.glue.ode`, the parts' notices in `LICENSE` and the version, or nothing if a
+split or the composing fails. The same parts and glue again add nothing; a differing licence or
+splits are then corrected by hand in `model.toml`.
+
+`registry check` then requires the glue's sha256 and composes again: under exactly the recorded
+gotranx (and myokit) the file must match its sha256; under later versions only a difference
+beyond the header line is reported, as a warning; under earlier ones it is not composed again.
+Splits are allowed only on a `.ode` version kept in the registry. The repository's
+`docs/compositions.md` explains the rest.
+
 ## Licences
 
 A copy of the file is kept in `models/<id>/` only under a licence that allows redistribution
@@ -87,7 +110,8 @@ sha256.
 ## Rules that are easy to break
 
 - A recorded file is never changed in place, and a version on `main` is never removed: its `id`,
-  `format`, `sha256` and `file` are fixed (only `license` and `notes` may be corrected).
+  `format`, `sha256`, `file` and `composition` (with the glue file) are fixed (only `license`,
+  `notes` and `splits` may change).
 - Files under `models/` and `LICENSES/` are kept byte for byte. Do not let an editor or a formatter
   touch them (no trailing-whitespace or line-ending fixes).
 - Tests never reach the network; a new test uses the fake HTTP server in `tests/helpers.py`.

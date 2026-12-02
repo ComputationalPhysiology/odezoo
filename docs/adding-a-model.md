@@ -58,11 +58,39 @@ odezoo --registry . registry add version ID FILE --derived-from V --notes "what 
 It gets the next id `v1`, `v2`, …, records the version it was derived from, and takes that
 version's licence unless `--license` says otherwise.
 
+## A composed model
+
+Models already in the registry, such as a cell model and a contraction model, can be coupled by
+a gotranx glue file into one `.ode` file, which is kept as a version of its own. Composing needs
+gotranx 2.11 or later (`pip install 'odezoo[compose]'`):
+
+```
+odezoo --registry . registry add composition ID RECIPE --license SPDX \
+  --name TEXT --description TEXT
+```
+
+The recipe is a TOML file with the keys of the version's `composition` and `splits` tables,
+without the glue's sha256 and the tools' versions, which the command records itself:
+
+- `time_unit`, `ms` or `s`, and `glue`, the glue file's path, relative to the recipe;
+- one `[[parts]]` table per part, with its `name` in the glue file, its `model` and `version` in
+  the registry, which must keep a copy of it, its `time_unit`, and, optionally, `rename`;
+- optionally, one `[splits.<name>]` table per way to split the file, with `inputs`, `outputs`
+  and a `description`.
+
+The command composes the parts' copies, tries each split, and writes `v<n>.ode`, its glue file
+`v<n>.glue.ode`, the parts' notices in `LICENSE`, and the version; if anything fails, it writes
+nothing. `--license` must be one of the parts' licences. Run again with the same parts and glue,
+it adds nothing, and says if the splits or the licence differ: correct those in `model.toml`. `--name` and `--description` are for a
+new model only, whose paper is left for you to add if the coupling follows one. The recipe itself
+is not kept, since `model.toml` records everything in it. [Composed models](compositions.md) says
+more.
+
 ## Versions never change
 
 A file's identity is its sha256, so a recorded file is never changed in place: a changed file is
 a new version. Once a version is on `main`, its `id`, `format`, `sha256` and `file` stay as they
-are, and it is never removed; only its `license` and `notes` may be corrected. The model's own
+are, and it is never removed; only its `license`, `notes` and `splits` may change. The model's own
 fields, such as its name, species or description, can be edited freely.
 
 ## Checking, and the pull request

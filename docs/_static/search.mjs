@@ -78,6 +78,12 @@ function element(tag, properties = {}, ...children) {
   return node;
 }
 
+/** What follows a model's name in the results: the year when it has one, formats and id. */
+export function describe(m) {
+  const year = m.year ? `${m.year} · ` : "";
+  return `${year}${m.formats.join(", ")} · ${m.id}`;
+}
+
 function render({ model, el }) {
   const models = model.get("models");
   const selected = Object.fromEntries(FACETS.map((facet) => [facet, new Set()]));
@@ -153,7 +159,7 @@ function render({ model, el }) {
           "li",
           {},
           element("a", { href: m.url, textContent: m.name }),
-          element("span", { className: "count", textContent: ` ${m.year} · ${m.formats.join(", ")} · ${m.id}` }),
+          element("span", { className: "count", textContent: ` ${describe(m)}` }),
         ),
       ),
     );

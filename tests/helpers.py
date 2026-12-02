@@ -179,3 +179,146 @@ def exit_hard(job: Any, out_dir: Path) -> Any:
     import os
 
     os._exit(3)
+
+
+COMPOSED_SHA = "c" * 64
+
+
+# The sha256 of a glue file, as `composition_dict` records it.
+GLUE_SHA = "ab" * 32
+
+
+def composition_dict() -> dict[str, Any]:
+    """The spec's composed model, `torord_dyn_cl_land_2017`, as `model.toml` would parse"""
+    return {
+        "id": "torord_dyn_cl_land_2017",
+        "name": "ToR-ORd-dynCl and Land 2017",
+        "description": "ToR-ORd-dynCl and Land 2017, coupled both ways.",
+        "categories": ["excitation_contraction_coupling"],
+        "keywords": ["cardiac", "ventricular myocyte"],
+        "species": "human",
+        "cell_type": "ventricular myocyte",
+        "reviewed": False,
+        "paper": model_dict()["paper"],
+        "versions": [
+            {
+                "id": "v1",
+                "format": "ode",
+                "sha256": COMPOSED_SHA,
+                "license": "GPL-3.0-only",
+                "file": "v1.ode",
+                "added": date(2026, 12, 1),
+                "composition": {
+                    "time_unit": "ms",
+                    "glue": "v1.glue.ode",
+                    "glue_sha256": GLUE_SHA,
+                    "gotranx": "2.11.0",
+                    "parts": [
+                        {
+                            "name": "ep",
+                            "model": "torord_dyn_cl",
+                            "version": "github-11e463d",
+                            "time_unit": "ms",
+                        },
+                        {
+                            "name": "land",
+                            "model": "land_2017",
+                            "version": "github-6e5a5aa",
+                            "time_unit": "s",
+                            "rename": {"a": "a_land", "h": "h_land", "dLambda": "dLambda_land"},
+                        },
+                    ],
+                },
+                "splits": {
+                    "zeta": {
+                        "description": (
+                            "Land's distortion states cross to EP; the crossbridges stay with "
+                            "mechanics."
+                        ),
+                        "inputs": ["S", "W"],
+                        "outputs": ["Zs", "Zw", "Ta"],
+                    },
+                    "cai": {
+                        "description": (
+                            "Calcium crosses to mechanics, and troponin's flux back to EP."
+                        ),
+                        "inputs": ["cai"],
+                        "outputs": ["Ta", "J_TRPN"],
+                    },
+                    "catrpn": {
+                        "description": "Bound troponin crosses to mechanics; nothing crosses back.",
+                        "inputs": ["CaTRPN"],
+                        "outputs": ["Ta"],
+                    },
+                },
+            }
+        ],
+    }
+
+
+def make_composition(**top_level_overrides: Any) -> Model:
+    data = composition_dict()
+    data.update(top_level_overrides)
+    return parse_model(data, where="test")
+
+
+# --- A checkout to compose from -----------------------------------------------------------------
+
+COMPOSE_DATA = REPO / "tests/data/compose"
+COMPOSE_RECIPE = """\
+time_unit = "ms"
+glue = "glue.ode"
+
+[[parts]]
+name = "ep"
+model = "ep_1"
+version = "v1"
+time_unit = "ms"
+
+[[parts]]
+name = "con"
+model = "con_1"
+version = "v1"
+time_unit = "s"
+
+[splits.cai]
+inputs = ["cai"]
+outputs = ["Ta"]
+"""
+
+
+def _kept_ode_model(id: str, data: bytes, license: str) -> Model:
+    """A model with one kept `.ode` version, `v1`, for a part of a composition"""
+    version = {
+        "id": "v1",
+        "format": "ode",
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "license": license,
+        "file": "v1.ode",
+        "added": date(2026, 12, 1),
+    }
+    return make_model(id=id, name=id, species="human", default_version=None, versions=[version])
+
+
+def compose_checkout(root: Path) -> Path:
+    """A checkout in `root` with two `.ode` models to compose, and `recipe.toml` composing them
+
+    `ep_1` is `tests/data/compose/ep.ode`, under CC-BY-3.0, and `con_1` is `contraction.ode`,
+    under MIT, with its notice in its `LICENSE`. The recipe's glue, `glue.ode`, is next to it.
+    """
+    ep = (COMPOSE_DATA / "ep.ode").read_bytes()
+    con = (COMPOSE_DATA / "contraction.ode").read_bytes()
+    write_checkout(
+        root,
+        [
+            (_kept_ode_model("ep_1", ep, "CC-BY-3.0"), {"v1.ode": ep}),
+            (
+                _kept_ode_model("con_1", con, "MIT"),
+                {"v1.ode": con, "LICENSE": b"MIT notice of con_1\n"},
+            ),
+        ],
+    )
+    (root / "LICENSES/MIT.txt").write_bytes(b"MIT licence text")
+    (root / "glue.ode").write_bytes((COMPOSE_DATA / "glue.ode").read_bytes())
+    (root / "recipe.toml").write_text(COMPOSE_RECIPE, encoding="utf-8")
+    return root

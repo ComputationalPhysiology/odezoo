@@ -1,0 +1,692 @@
+# Composed by gotranx 2.11.0 from a dict
+# {
+#  "glue": "ohara_rudy_2011_land_2017/v1.glue.ode",
+#  "parts": [
+#   {
+#    "file": "ohara_rudy_2011/pmr-e65b98c.cellml",
+#    "name": "ep",
+#    "time_unit": "ms"
+#   },
+#   {
+#    "file": "land_2017/github-6e5a5aa.ode",
+#    "name": "land",
+#    "rename": {
+#     "a": "a_land",
+#     "dLambda": "dLambda_land",
+#     "h": "h_land"
+#    },
+#    "time_unit": "s"
+#   }
+#  ],
+#  "time_unit": "ms"
+# }
+# sha256 ohara_rudy_2011_land_2017/v1.glue.ode: 904b57965dbc06c5070ab72901c91893e592332bf993197e83a983515ab49038
+# sha256 ohara_rudy_2011/pmr-e65b98c.cellml: 57c712e043e07c45847f331fadb5295305736d231f0506ae61cb4dfea23052e0
+# sha256 land_2017/github-6e5a5aa.ode: 84c84b4275f6b76f9fcb17fe47df7cdaa7679bed7fa63605391fe0c575aae267
+
+states("land.crossbridges",
+B=0.0,
+S=0.0,
+W=0.0,
+Zs=0.0,
+Zw=0.0
+)
+
+states("ep.CaMK",
+CaMKt=ScalarParam(0, unit="mM", description="")
+)
+
+states("land.troponin",
+CaTRPN=0.0015974440894568689
+)
+
+states("land.passive",
+Cd=0.0
+)
+
+states("ep.ryr",
+Jrelnp=ScalarParam(0, unit="1", description=""),
+Jrelp=ScalarParam(0, unit="1", description="")
+)
+
+states("ep.Ito",
+a=ScalarParam(0, unit="1", description=""),
+ap=ScalarParam(0, unit="1", description=""),
+iF=ScalarParam(1, unit="1", description=""),
+iFp=ScalarParam(1, unit="1", description=""),
+iS=ScalarParam(1, unit="1", description=""),
+iSp=ScalarParam(1, unit="1", description="")
+)
+
+states("ep.intracellular_ions",
+cai=ScalarParam(0.000100000000000000, unit="mM", description=""),
+cajsr=ScalarParam(1.20000000000000, unit="mM", description=""),
+cansr=ScalarParam(1.20000000000000, unit="mM", description=""),
+cass=ScalarParam(0.000100000000000000, unit="mM", description=""),
+ki=ScalarParam(145, unit="mM", description=""),
+kss=ScalarParam(145, unit="mM", description=""),
+nai=ScalarParam(7, unit="mM", description=""),
+nass=ScalarParam(7, unit="mM", description="")
+)
+
+states("ep.ICaL",
+d=ScalarParam(0, unit="1", description=""),
+fcaf=ScalarParam(1, unit="1", description=""),
+fcafp=ScalarParam(1, unit="1", description=""),
+fcas=ScalarParam(1, unit="1", description=""),
+ff_=ScalarParam(1, unit="1", description=""),
+ffp=ScalarParam(1, unit="1", description=""),
+fs=ScalarParam(1, unit="1", description=""),
+jca=ScalarParam(1, unit="1", description=""),
+nca=ScalarParam(0, unit="1", description="")
+)
+
+states("ep.INaL",
+hL=ScalarParam(1, unit="1", description=""),
+hLp=ScalarParam(1, unit="1", description=""),
+mL=ScalarParam(0, unit="1", description="")
+)
+
+states("ep.INa",
+hf=ScalarParam(1, unit="1", description=""),
+hs=ScalarParam(1, unit="1", description=""),
+hsp=ScalarParam(1, unit="1", description=""),
+j=ScalarParam(1, unit="1", description=""),
+jp=ScalarParam(1, unit="1", description=""),
+m=ScalarParam(0, unit="1", description="")
+)
+
+states("ep.membrane",
+v=ScalarParam(-87, unit="mV", description="")
+)
+
+states("ep.IK1",
+xk1=ScalarParam(1, unit="1", description="")
+)
+
+states("ep.IKr",
+xrf=ScalarParam(0, unit="1", description=""),
+xrs=ScalarParam(0, unit="1", description="")
+)
+
+states("ep.IKs",
+xs1=ScalarParam(0, unit="1", description=""),
+xs2=ScalarParam(0, unit="1", description="")
+)
+
+parameters("land.land",
+Aeff=25.0000000000000,
+SL0=ScalarParam(1.80000000000000, unit="um"),
+Tref=ScalarParam(40500.0000000000, unit="Pa"),
+a_land=ScalarParam(2100.00000000000, unit="Pa"),
+b=9.10000000000000,
+beta0=2.30000000000000,
+beta1=ScalarParam(-2.4, unit="uM"),
+ca50_ref=ScalarParam(2.50000000000000, unit="uM"),
+eta_l=ScalarParam(0.200000000000000, unit="s"),
+eta_s=ScalarParam(0.0200000000000000, unit="s"),
+gs=ScalarParam(8.50000000000000, unit="1/s"),
+gw=ScalarParam(615.000000000000, unit="1/s"),
+k=7.00000000000000,
+k_trpn=ScalarParam(100.000000000000, unit="1/s"),
+ku=ScalarParam(1000.00000000000, unit="1/s"),
+kuw=ScalarParam(26.0000000000000, unit="1/s"),
+kws=ScalarParam(4.00000000000000, unit="1/s"),
+nTm=2.20000000000000,
+ntrpn=2.00000000000000,
+phi=2.23000000000000,
+rs=0.250000000000000,
+rw=0.500000000000000,
+trpn50=0.350000000000000
+)
+
+parameters("ep.ICaL",
+Aff=ScalarParam(0.600000000000000, unit="1", description=""),
+Kmn=ScalarParam(0.00200000000000000, unit="mM", description=""),
+PCa_b=ScalarParam(0.000100000000000000, unit="1", description=""),
+k2n=ScalarParam(1000.00000000000, unit="mS/uF", description=""),
+tjca=ScalarParam(75.0000000000000, unit="ms", description="")
+)
+
+parameters("ep.INa",
+Ahf=ScalarParam(0.990000000000000, unit="1", description=""),
+GNa=ScalarParam(75.0000000000000, unit="mS/uF", description=""),
+hssV1=ScalarParam(82.9000000000000, unit="mV", description=""),
+hssV2=ScalarParam(6.08600000000000, unit="mV", description=""),
+mssV1=ScalarParam(39.5700000000000, unit="mV", description=""),
+mssV2=ScalarParam(9.87100000000000, unit="mV", description=""),
+mtD1=ScalarParam(6.76500000000000, unit="1", description=""),
+mtD2=ScalarParam(8.55200000000000, unit="1", description=""),
+mtV1=ScalarParam(11.6400000000000, unit="mV", description=""),
+mtV2=ScalarParam(34.7700000000000, unit="mV", description=""),
+mtV3=ScalarParam(77.4200000000000, unit="mV", description=""),
+mtV4=ScalarParam(5.95500000000000, unit="mV", description="")
+)
+
+parameters("ep.intracellular_ions",
+BSLmax=ScalarParam(1.12400000000000, unit="mM", description=""),
+BSRmax=ScalarParam(0.0470000000000000, unit="mM", description=""),
+KmBSL=ScalarParam(0.00870000000000000, unit="mM", description=""),
+KmBSR=ScalarParam(0.000870000000000000, unit="mM", description=""),
+cm=ScalarParam(1.00000000000000, unit="uF/cm**2", description=""),
+cmdnmax_b=ScalarParam(0.0500000000000000, unit="mM", description=""),
+csqnmax=ScalarParam(10.0000000000000, unit="mM", description=""),
+kmcmdn=ScalarParam(0.00238000000000000, unit="mM", description=""),
+kmcsqn=ScalarParam(0.800000000000000, unit="mM", description=""),
+kmtrpn=ScalarParam(0.000500000000000000, unit="mM", description="")
+)
+
+parameters("ep.CaMK",
+CaMKo=ScalarParam(0.0500000000000000, unit="1", description=""),
+KmCaM=ScalarParam(0.00150000000000000, unit="mM", description=""),
+KmCaMK=ScalarParam(0.150000000000000, unit="mM", description=""),
+aCaMK=ScalarParam(0.0500000000000000, unit="1/mM/ms", description=""),
+bCaMK=ScalarParam(0.000680000000000000, unit="mS/uF", description="")
+)
+
+parameters("ep.physical_constants",
+F=ScalarParam(96485.0000000000, unit="C/mol", description=""),
+R=ScalarParam(8314.00000000000, unit="mJ/mol/K", description=""),
+T=ScalarParam(310.000000000000, unit="K", description=""),
+zca=ScalarParam(2.00000000000000, unit="1", description=""),
+zk=ScalarParam(1.00000000000000, unit="1", description=""),
+zna=ScalarParam(1.00000000000000, unit="1", description="")
+)
+
+parameters("ep.IK1",
+GK1_b=ScalarParam(0.190800000000000, unit="mS/uF", description="")
+)
+
+parameters("ep.IKb",
+GKb_b=ScalarParam(0.00300000000000000, unit="mS/uF", description="")
+)
+
+parameters("ep.IKr",
+GKr_b=ScalarParam(0.0460000000000000, unit="mS/uF", description="")
+)
+
+parameters("ep.IKs",
+GKs_b=ScalarParam(0.00340000000000000, unit="mS/uF", description="")
+)
+
+parameters("ep.INaL",
+GNaL_b=ScalarParam(0.00750000000000000, unit="mS/uF", description=""),
+thL=ScalarParam(200.000000000000, unit="ms", description="")
+)
+
+parameters("ep.INaCa_i",
+Gncx_b=ScalarParam(0.000800000000000000, unit="mS/uF", description=""),
+KmCaAct=ScalarParam(0.000150000000000000, unit="mM", description=""),
+kasymm=ScalarParam(12.5000000000000, unit="1", description=""),
+kcaoff=ScalarParam(5000.00000000000, unit="mS/uF", description=""),
+kcaon=ScalarParam(1500000.00000000, unit="mS/uF", description=""),
+kna1=ScalarParam(15.0000000000000, unit="mS/uF", description=""),
+kna2=ScalarParam(5.00000000000000, unit="mS/uF", description=""),
+kna3=ScalarParam(88.1200000000000, unit="mS/uF", description=""),
+qca=ScalarParam(0.167000000000000, unit="1", description=""),
+qna=ScalarParam(0.522400000000000, unit="1", description=""),
+wca=ScalarParam(60000.0000000000, unit="1", description=""),
+wna=ScalarParam(60000.0000000000, unit="1", description=""),
+wnaca=ScalarParam(5000.00000000000, unit="1", description="")
+)
+
+parameters("ep.IpCa",
+GpCa=ScalarParam(0.000500000000000000, unit="mS/uF", description=""),
+KmCap=ScalarParam(0.000500000000000000, unit="mM", description="")
+)
+
+parameters("ep.Ito",
+Gto_b=ScalarParam(0.0200000000000000, unit="mS/uF", description="")
+)
+
+parameters("ep.INaK",
+H=ScalarParam(1.00000000000000e-7, unit="mM", description=""),
+Khp=ScalarParam(1.69800000000000e-7, unit="mM", description=""),
+Kki=ScalarParam(0.500000000000000, unit="mS/uF", description=""),
+Kko=ScalarParam(0.358200000000000, unit="mS/uF", description=""),
+Kmgatp=ScalarParam(1.69800000000000e-7, unit="mM", description=""),
+Knai0=ScalarParam(9.07300000000000, unit="mM", description=""),
+Knao0=ScalarParam(27.7800000000000, unit="mM", description=""),
+Knap=ScalarParam(224.000000000000, unit="mM", description=""),
+Kxkur=ScalarParam(292.000000000000, unit="mM", description=""),
+MgADP=ScalarParam(0.0500000000000000, unit="mM", description=""),
+MgATP=ScalarParam(9.80000000000000, unit="mM", description=""),
+Pnak_b=ScalarParam(30.0000000000000, unit="mS/uF", description=""),
+delta=ScalarParam(-0.155, unit="mV", description=""),
+eP=ScalarParam(4.20000000000000, unit="1", description=""),
+k1m=ScalarParam(182.400000000000, unit="mS/uF", description=""),
+k1p=ScalarParam(949.500000000000, unit="mS/uF", description=""),
+k2m=ScalarParam(39.4000000000000, unit="mS/uF", description=""),
+k2p=ScalarParam(687.200000000000, unit="mS/uF", description=""),
+k3m=ScalarParam(79300.0000000000, unit="mS/uF", description=""),
+k3p=ScalarParam(1899.00000000000, unit="mS/uF", description=""),
+k4m=ScalarParam(40.0000000000000, unit="mS/uF", description=""),
+k4p=ScalarParam(639.000000000000, unit="mS/uF", description="")
+)
+
+parameters("ep.cell_geometry",
+L=ScalarParam(0.0100000000000000, unit="cm", description=""),
+rad_=ScalarParam(0.00110000000000000, unit="cm", description="")
+)
+
+parameters("ep.ICab",
+PCab=ScalarParam(2.50000000000000e-8, unit="mS/uF", description="")
+)
+
+parameters("ep.reversal_potentials",
+PKNa=ScalarParam(0.0183300000000000, unit="1", description="")
+)
+
+parameters("ep.INab",
+PNab=ScalarParam(3.75000000000000e-10, unit="mS/uF", description="")
+)
+
+parameters("ep.membrane",
+amp=ScalarParam(-80.0, unit="A/F", description=""),
+duration=ScalarParam(0.500000000000000, unit="ms", description=""),
+stimStart=ScalarParam(50.0000000000000, unit="ms", description="")
+)
+
+parameters("ep.ryr",
+bt=ScalarParam(4.75000000000000, unit="ms", description="")
+)
+
+parameters("ep.extracellular",
+cao=ScalarParam(1.80000000000000, unit="mM", description=""),
+ko=ScalarParam(5.40000000000000, unit="mM", description=""),
+nao=ScalarParam(140.000000000000, unit="mM", description="")
+)
+
+parameters("ep.environment",
+celltype=ScalarParam(0.0, unit="1", description="")
+)
+
+parameters("land",
+dLambda=ScalarParam(0.0, unit="1/ms"),
+lmbda=1.00000000000000
+)
+
+parameters("ep.intracellular_ions", "land",
+trpnmax=ScalarParam(0.0700000000000000, unit="mM", description="")
+)
+
+expressions("ep.cell_geometry")
+Acap = 2.0*Ageo # cm**2
+Ageo = L*((2.0*3.14)*rad_) + rad_*((2.0*3.14)*rad_) # cm**2
+vcell = L*(rad_*((1000.0*3.14)*rad_)) # uL
+vjsr = 0.0048*vcell # uL
+vmyo = 0.68*vcell # uL
+vnsr = 0.0552*vcell # uL
+vss = 0.02*vcell # uL
+
+expressions("ep.ICaL")
+Afcaf = 0.3 + 0.6/(exp((v - 10.0)/10.0) + 1.0)
+Afcas = 1.0 - Afcaf
+Afs = 1.0 - Aff
+ICaK = (d*(PhiCaK*(PCaK*(1.0 - fICaLp))))*(f*(1.0 - nca) + nca*(fca*jca)) + (d*(PhiCaK*(PCaKp*fICaLp)))*(fp*(1.0 - nca) + nca*(fcap*jca)) # A/F
+ICaL_ICaL = (d*(PhiCaL*(PCa*(1.0 - fICaLp))))*(f*(1.0 - nca) + nca*(fca*jca)) + (d*(PhiCaL*(PCap*fICaLp)))*(fp*(1.0 - nca) + nca*(fcap*jca)) # A/F
+ICaNa = (d*(PhiCaNa*(PCaNa*(1.0 - fICaLp))))*(f*(1.0 - nca) + nca*(fca*jca)) + (d*(PhiCaNa*(PCaNap*fICaLp)))*(fp*(1.0 - nca) + nca*(fcap*jca)) # A/F
+PCa = Conditional(Eq(celltype, 1.0), 1.2*PCa_b, Conditional(Eq(celltype, 2.0), 2.5*PCa_b, PCa_b))
+PCaK = 0.0003574*PCa
+PCaKp = 0.0003574*PCap
+PCaNa = 0.00125*PCa
+PCaNap = 0.00125*PCap
+PCap = 1.1*PCa
+PhiCaK = ((1.0*vffrt)*((-0.75)*ko + (0.75*kss)*exp(1.0*vfrt)))/(exp(1.0*vfrt) - 1.0)
+PhiCaL = ((4.0*vffrt)*((-0.341)*cao + cass*exp(2.0*vfrt)))/(exp(2.0*vfrt) - 1.0)
+PhiCaNa = ((1.0*vffrt)*((-0.75)*nao + (0.75*nass)*exp(1.0*vfrt)))/(exp(1.0*vfrt) - 1.0)
+anca = 1.0/(k2n/km2n + (Kmn/cass + 1.0)**4)
+dss = 1.0/(exp((-(v + 3.94))/4.23) + 1.0)
+f = Aff*ff_ + Afs*fs
+fICaLp = 1.0/(1.0 + KmCaMK/CaMKa)
+fca = Afcaf*fcaf + Afcas*fcas
+fcap = Afcaf*fcafp + Afcas*fcas
+fcass = fss
+fp = Aff*ffp + Afs*fs
+fss = 1.0/(exp((v + 19.58)/3.696) + 1.0)
+km2n = jca*1.0 # mS/uF
+td = 0.6 + 1.0/(exp((-0.05)*(v + 6.0)) + exp(0.09*(v + 14.0))) # ms
+tfcaf = 7.0 + 1.0/(0.04*exp((-(v - 4.0))/7.0) + 0.04*exp((v - 4.0)/7.0)) # ms
+tfcafp = 2.5*tfcaf # ms
+tfcas = 100.0 + 1.0/(0.00012*exp((-v)/3.0) + 0.00012*exp(v/7.0)) # ms
+tff = 7.0 + 1.0/(0.0045*exp((-(v + 20.0))/10.0) + 0.0045*exp((v + 20.0)/10.0)) # ms
+tffp = 2.5*tff # ms
+tfs = 1000.0 + 1.0/(3.5e-5*exp((-(v + 5.0))/4.0) + 3.5e-5*exp((v + 5.0)/6.0)) # ms
+dd_dt = (-d + dss)/td
+dfcaf_dt = (-fcaf + fcass)/tfcaf
+dfcafp_dt = (-fcafp + fcass)/tfcafp
+dfcas_dt = (-fcas + fcass)/tfcas
+dff__dt = (-ff_ + fss)/tff
+dffp_dt = (-ffp + fss)/tffp
+dfs_dt = (-fs + fss)/tfs
+djca_dt = (fcass - jca)/tjca
+dnca_dt = anca*k2n - km2n*nca
+
+expressions("ep.INa")
+Ahs = 1.0 - Ahf
+INa_INa = (m**3*(GNa*(-ENa + v)))*(j*(h*(1.0 - fINap)) + jp*(fINap*hp)) # A/F
+fINap = 1.0/(1.0 + KmCaMK/CaMKa)
+h = Ahf*hf + Ahs*hs
+hp = Ahf*hf + Ahs*hsp
+hss = 1.0/(exp((hssV1 + v)/hssV2) + 1.0)
+hssp = 1.0/(exp((v + 89.1)/6.086) + 1.0)
+jss = hss
+mss = 1.0/(exp((-(mssV1 + v))/mssV2) + 1.0)
+thf = 1.0/(6.149*exp((v + 0.5096)/20.27) + 1.432e-5*exp((-(v + 1.196))/6.285)) # ms
+ths = 1.0/(0.009794*exp((-(v + 17.95))/28.05) + 0.3343*exp((v + 5.73)/56.66)) # ms
+thsp = 3.0*ths # ms
+tj = 2.038 + 1.0/(0.3052*exp((v + 0.9941)/38.45) + 0.02136*exp((-(v + 100.6))/8.281)) # ms
+tjp = 1.46*tj # ms
+tm = 1.0/(mtD1*exp((mtV1 + v)/mtV2) + mtD2*exp((-(mtV3 + v))/mtV4)) # ms
+dhf_dt = (-hf + hss)/thf
+dhs_dt = (-hs + hss)/ths
+dhsp_dt = (-hsp + hssp)/thsp
+dj_dt = (-j + jss)/tj
+djp_dt = (-jp + jss)/tjp
+dm_dt = (-m + mss)/tm
+
+expressions("ep.Ito")
+AiF = 1.0/(exp((v - 213.6)/151.2) + 1.0)
+AiS = 1.0 - AiF
+Gto = Conditional(Or(Eq(celltype, 1.0), Eq(celltype, 2.0)), 4.0*Gto_b, Gto_b) # mS/uF
+Ito_Ito = (Gto*(-EK + v))*(i*(a*(1.0 - fItop)) + ip*(ap*fItop)) # A/F
+ass = 1.0/(exp((-(v - 14.34))/14.82) + 1.0)
+assp = 1.0/(exp((-(v - 24.34))/14.82) + 1.0)
+delta_epi = Conditional(Eq(celltype, 1.0), (1202604.28416478*exp(0.2*v) + 0.05)/(1202604.28416478*exp(0.2*v) + 1.0), 1.0)
+dti_develop = 1.354 + 0.0001/(exp((-(v - 12.23))/0.2154) + exp((v - 167.4)/15.89))
+dti_recover = 1.0 - 0.5/(exp((v + 70.0)/20.0) + 1.0)
+fItop = 1.0/(1.0 + KmCaMK/CaMKa)
+i = AiF*iF + AiS*iS
+ip = AiF*iFp + AiS*iSp
+iss = 1.0/(exp((v + 43.94)/5.711) + 1.0)
+ta = 1.0515/(1.0/((1.2089*(exp((-(v - 18.4099))/29.3814) + 1.0))) + 3.5/(exp((v + 100.0)/29.3814) + 1.0)) # ms
+tiF = delta_epi*tiF_b # ms
+tiF_b = 4.562 + 1.0/(0.3933*exp((-(v + 100.0))/100.0) + 0.08004*exp((v + 50.0)/16.59)) # ms
+tiFp = tiF*(dti_develop*dti_recover) # ms
+tiS = delta_epi*tiS_b # ms
+tiS_b = 23.62 + 1.0/(0.001416*exp((-(v + 96.52))/59.05) + 1.78e-8*exp((v + 114.1)/8.079)) # ms
+tiSp = tiS*(dti_develop*dti_recover) # ms
+da_dt = (-a + ass)/ta
+dap_dt = (-ap + assp)/ta
+diF_dt = (-iF + iss)/tiF
+diFp_dt = (-iFp + iss)/tiFp
+diS_dt = (-iS + iss)/tiS
+diSp_dt = (-iSp + iss)/tiSp
+
+expressions("land.crossbridges")
+As = Aw
+Aw = (Aeff*rs)/(rs + rw*(1.0 - rs))
+CaTRPN_safe = Max(1.0e-12, CaTRPN)
+U = -W + (-S + (1.0 - B))
+cs = ((kws*phi)*(rw*(1.0 - rs)))/rs
+cw = ((kuw*phi)*((1.0 - rs)*(1.0 - rw)))/((rw*(1.0 - rs)))
+gsu = Conditional(Lt(Zs, -1.0), (-gs)*(Zs + 1.0), Conditional(Gt(Zs, 0), Zs*gs, 0.0))
+gwu = gw*Abs(Zw)
+kb = (ku*trpn50**nTm)/((-rw)*(1.0 - rs) + (1.0 - rs))
+ksu = (kws*rw)*(-1.0 + 1.0/rs)
+kwu = kuw*(-1.0 + 1.0/rw) - kws
+dB_dt = kb*((0.001*CaTRPN_safe**((-nTm)/2.0))*U) + ku*(CaTRPN_safe**(nTm/2.0)*((-0.001)*B))
+dS_dt = ((-0.001)*S)*(gsu + ksu) + (0.001*W)*kws
+dW_dt = (0.001*U)*kuw - 0.001*W*(gwu + (kws + kwu))
+dZs_dt = (0.001*As)*dLambda_land - 0.001*Zs*cs
+dZw_dt = (0.001*Aw)*dLambda_land - 0.001*Zw*cw
+
+expressions("ep.IKr")
+Axrf = 1.0/(exp((v + 54.81)/38.21) + 1.0)
+Axrs = 1.0 - Axrf
+GKr = Conditional(Eq(celltype, 1.0), 1.3*GKr_b, Conditional(Eq(celltype, 2.0), 0.8*GKr_b, GKr_b)) # mS/uF
+IKr_IKr = (rkr*(xr*(GKr*(0.430331482911935*sqrt(ko)))))*(-EK + v) # A/F
+rkr = ((1.0/(exp((v + 55.0)/75.0) + 1.0))*1.0)/(exp((v - 10.0)/30.0) + 1.0)
+txrf = 12.98 + 1.0/(4.123e-5*exp((-(v - 47.78))/20.38) + 0.3652*exp((v - 31.66)/3.869)) # ms
+txrs = 1.865 + 1.0/(1.128e-5*exp((-(v - 29.74))/25.94) + 0.06629*exp((v - 34.7)/7.355)) # ms
+xr = Axrf*xrf + Axrs*xrs
+xrss = 1.0/(exp((-(v + 8.337))/6.789) + 1.0)
+dxrf_dt = (-xrf + xrss)/txrf
+dxrs_dt = (-xrs + xrss)/txrs
+
+expressions("ep.intracellular_ions")
+Bcai = 1.0/((cmdnmax*kmcmdn)/((cai + kmcmdn)**2) + 1.0)
+Bcajsr = 1.0/((csqnmax*kmcsqn)/((cajsr + kmcsqn)**2) + 1.0)
+Bcass = 1.0/((BSLmax*KmBSL)/((KmBSL + cass)**2) + ((BSRmax*KmBSR)/((KmBSR + cass)**2) + 1.0))
+cmdnmax = Conditional(Eq(celltype, 1.0), 1.3*cmdnmax_b, cmdnmax_b) # mM
+dcai_dt = (-Bcai)*J_TRPN + Bcai*(((Acap*(cm*(-((-2.0)*INaCa_i_INaCa_i + (ICab_ICab + IpCa_IpCa)))))/(((2.0*F)*vmyo)) - Jup*vnsr/vmyo) + (Jdiff*vss)/vmyo) # mM
+dcajsr_dt = Bcajsr*(-Jrel + Jtr) # mM
+dcansr_dt = Jup - Jtr*vjsr/vnsr # mM
+dcass_dt = Bcass*(-Jdiff + ((Acap*(cm*(-(ICaL_ICaL - 2.0*INaCa_ss))))/(((2.0*F)*vss)) + (Jrel*vjsr)/vss)) # mM
+dki_dt = (Acap*(cm*(-((-2.0)*INaK_INaK + (Istim + (IKb_IKb + (IK1_IK1 + (IKs_IKs + (IKr_IKr + Ito_Ito)))))))))/((F*vmyo)) + (JdiffK*vss)/vmyo # mM
+dkss_dt = -JdiffK + (Acap*((-ICaK)*cm))/((F*vss)) # mM
+dnai_dt = (cm*(Acap*(-(INab_INab + (3.0*INaK_INaK + (3.0*INaCa_i_INaCa_i + (INaL_INaL + INa_INa)))))))/((F*vmyo)) + (JdiffNa*vss)/vmyo # mM
+dnass_dt = -JdiffNa + (Acap*(cm*(-(ICaNa + 3.0*INaCa_ss))))/((F*vss)) # mM
+
+expressions("land.inputs")
+Ca = 1000.0*cai # uM
+SL = SL0*lmbda # um
+dSL = SL0*(1000.0*dLambda) # um/s
+
+expressions("land.troponin")
+Ca50 = Max(1.0e-6, Ca50_raw)
+Ca50_raw = beta1*(Lambda_c - 1.0) + ca50_ref
+Ca_safe = Max(0.0, Ca)
+bound_ca = CaTRPN
+kon = k_trpn*(Ca_safe/Ca50)**ntrpn
+dCaTRPN_dt = k_trpn*((-0.001)*CaTRPN) + (0.001*kon)*(1.0 - CaTRPN)
+
+expressions("ep.CaMK")
+CaMKa = CaMKb + CaMKt # mM
+CaMKb = (CaMKo*(1.0 - CaMKt))/(KmCaM/cass + 1.0) # mM
+dCaMKt_dt = (-CaMKt)*bCaMK + (CaMKb*aCaMK)*(CaMKb + CaMKt) # mM
+
+expressions("land.passive")
+Cd_target = Lambda - 1.0
+F1 = a_land*(exp(b*(Lambda - 1.0)) - 1.0)
+F2 = (a_land*k)*(-Cd + (Lambda - 1.0))
+Tp = (F1 + F2)/1000.0
+eta = Conditional(Lt(Cd, Cd_target), eta_l, eta_s)
+dCd_dt = ((0.001*k)*(-Cd + Cd_target))/eta
+
+expressions("ep.INaK")
+E1_ = x1/(x4 + (x3 + (x1 + x2)))
+E2 = x2/(x4 + (x3 + (x1 + x2)))
+E3 = x3/(x4 + (x3 + (x1 + x2)))
+E4 = x4/(x4 + (x3 + (x1 + x2)))
+INaK_INaK = Pnak*(JnakK*zk + JnakNa*zna) # A/F
+JnakK = 2.0*((-E3)*a1 + E4*b1) # mM/ms
+JnakNa = 3.0*(E1_*a3 - E2*b3) # mM/ms
+Knai = Knai0*exp((F*(delta*v))/(((3.0*R)*T))) # mM
+Knao = Knao0*exp((F*(v*(1.0 - delta)))/(((3.0*R)*T))) # mM
+P = eP/(((H/Khp + 1.0) + nai/Knap) + ki/Kxkur)
+Pnak = Conditional(Eq(celltype, 1.0), 0.9*Pnak_b, Conditional(Eq(celltype, 2.0), 0.7*Pnak_b, Pnak_b)) # mS/uF
+a1 = (k1p*(nai/Knai)**3)/(((1.0 + ki/Kki)**2 + (1.0 + nai/Knai)**3) - 1.0)
+a2 = k2p
+a3 = (k3p*(ko/Kko)**2)/(((1.0 + ko/Kko)**2 + (1.0 + nao/Knao)**3) - 1.0)
+a4 = ((MgATP*k4p)/Kmgatp)/(1.0 + MgATP/Kmgatp)
+b1 = MgADP*k1m
+b2 = (k2m*(nao/Knao)**3)/(((1.0 + ko/Kko)**2 + (1.0 + nao/Knao)**3) - 1.0)
+b3 = (H*(P*k3m))/(1.0 + MgATP/Kmgatp)
+b4 = (k4m*(ki/Kki)**2)/(((1.0 + ki/Kki)**2 + (1.0 + nai/Knai)**3) - 1.0)
+x1 = a2*(a1*b3) + (b3*(a2*b4) + (a2*(a1*a4) + b3*(b2*b4)))
+x2 = b4*(a2*a3) + (b4*(a3*b1) + (a3*(a1*a2) + b4*(b1*b2)))
+x3 = b1*(a3*a4) + (a4*(b1*b2) + (a4*(a2*a3) + b1*(b2*b3)))
+x4 = a1*(b2*b3) + (a1*(a4*b2) + (a1*(a3*a4) + b2*(b3*b4)))
+
+expressions("ep.INaCa_i")
+E1_i = x1_i/(x4_i + (x3_i + (x1_i + x2_i)))
+E1_ss = x1_ss/(x4_ss + (x3_ss + (x1_ss + x2_ss)))
+E2_i = x2_i/(x4_i + (x3_i + (x1_i + x2_i)))
+E2_ss = x2_ss/(x4_ss + (x3_ss + (x1_ss + x2_ss)))
+E3_i = x3_i/(x4_i + (x3_i + (x1_i + x2_i)))
+E3_ss = x3_ss/(x4_ss + (x3_ss + (x1_ss + x2_ss)))
+E4_i = x4_i/(x4_i + (x3_i + (x1_i + x2_i)))
+E4_ss = x4_ss/(x4_ss + (x3_ss + (x1_ss + x2_ss)))
+Gncx = Conditional(Eq(celltype, 1.0), 1.1*Gncx_b, Conditional(Eq(celltype, 2.0), 1.4*Gncx_b, Gncx_b)) # mS/uF
+INaCa_i_INaCa_i = ((0.8*Gncx)*allo_i)*(JncxCa_i*zca + JncxNa_i*zna) # A/F
+INaCa_ss = ((0.2*Gncx)*allo_ss)*(JncxCa_ss*zca + JncxNa_ss*zna) # A/F
+JncxCa_i = (-E1_i)*k1_i + E2_i*k2_i # mM/ms
+JncxCa_ss = (-E1_ss)*k1_ss + E2_ss*k2_ss # mM/ms
+JncxNa_i = (-E2_i)*k3pp_i + (E3_i*k4pp_i + 3.0*((-E1_i)*k8_i + E4_i*k7_i)) # mM/ms
+JncxNa_ss = (-E2_ss)*k3pp_ss + (E3_ss*k4pp_ss + 3.0*((-E1_ss)*k8_ss + E4_ss*k7_ss)) # mM/ms
+allo_i = 1.0/((KmCaAct/cai)**2 + 1.0)
+allo_ss = 1.0/((KmCaAct/cass)**2 + 1.0)
+h10_i = (nao/kna1)*(1.0 + nao/kna2) + (kasymm + 1.0)
+h10_ss = (nao/kna1)*(1.0 + nao/kna2) + (kasymm + 1.0)
+h11_i = (nao*nao)/((kna2*(h10_i*kna1)))
+h11_ss = (nao*nao)/((kna2*(h10_ss*kna1)))
+h12_i = 1.0/h10_i
+h12_ss = 1.0/h10_ss
+h1_i = (nai/kna3)*(hna + 1.0) + 1.0
+h1_ss = (nass/kna3)*(hna + 1.0) + 1.0
+h2_i = (hna*nai)/((h1_i*kna3))
+h2_ss = (hna*nass)/((h1_ss*kna3))
+h3_i = 1.0/h1_i
+h3_ss = 1.0/h1_ss
+h4_i = (nai/kna1)*(1.0 + nai/kna2) + 1.0
+h4_ss = (nass/kna1)*(1.0 + nass/kna2) + 1.0
+h5_i = (nai*nai)/((kna2*(h4_i*kna1)))
+h5_ss = (nass*nass)/((kna2*(h4_ss*kna1)))
+h6_i = 1.0/h4_i
+h6_ss = 1.0/h4_ss
+h7_i = (nao/kna3)*(1.0 + 1.0/hna) + 1.0
+h7_ss = (nao/kna3)*(1.0 + 1.0/hna) + 1.0
+h8_i = nao/((h7_i*(hna*kna3)))
+h8_ss = nao/((h7_ss*(hna*kna3)))
+h9_i = 1.0/h7_i
+h9_ss = 1.0/h7_ss
+hca = exp((F*(qca*v))/((R*T)))
+hna = exp((F*(qna*v))/((R*T)))
+k1_i = kcaon*(cao*h12_i)
+k1_ss = kcaon*(cao*h12_ss)
+k2_i = kcaoff
+k2_ss = kcaoff
+k3_i = k3p_i + k3pp_i
+k3_ss = k3p_ss + k3pp_ss
+k3p_i = h9_i*wca
+k3p_ss = h9_ss*wca
+k3pp_i = h8_i*wnaca
+k3pp_ss = h8_ss*wnaca
+k4_i = k4p_i + k4pp_i
+k4_ss = k4p_ss + k4pp_ss
+k4p_i = (h3_i*wca)/hca
+k4p_ss = (h3_ss*wca)/hca
+k4pp_i = h2_i*wnaca
+k4pp_ss = h2_ss*wnaca
+k5_i = kcaoff
+k5_ss = kcaoff
+k6_i = kcaon*(cai*h6_i)
+k6_ss = kcaon*(cass*h6_ss)
+k7_i = wna*(h2_i*h5_i)
+k7_ss = wna*(h2_ss*h5_ss)
+k8_i = wna*(h11_i*h8_i)
+k8_ss = wna*(h11_ss*h8_ss)
+x1_i = (k2_i*k4_i)*(k6_i + k7_i) + (k5_i*k7_i)*(k2_i + k3_i)
+x1_ss = (k2_ss*k4_ss)*(k6_ss + k7_ss) + (k5_ss*k7_ss)*(k2_ss + k3_ss)
+x2_i = (k1_i*k7_i)*(k4_i + k5_i) + (k4_i*k6_i)*(k1_i + k8_i)
+x2_ss = (k1_ss*k7_ss)*(k4_ss + k5_ss) + (k4_ss*k6_ss)*(k1_ss + k8_ss)
+x3_i = (k1_i*k3_i)*(k6_i + k7_i) + (k6_i*k8_i)*(k2_i + k3_i)
+x3_ss = (k1_ss*k3_ss)*(k6_ss + k7_ss) + (k6_ss*k8_ss)*(k2_ss + k3_ss)
+x4_i = (k2_i*k8_i)*(k4_i + k5_i) + (k3_i*k5_i)*(k1_i + k8_i)
+x4_ss = (k2_ss*k8_ss)*(k4_ss + k5_ss) + (k3_ss*k5_ss)*(k1_ss + k8_ss)
+
+expressions("ep.reversal_potentials")
+EK = ((R*T)/F)*log(ko/ki) # mV
+EKs = ((R*T)/F)*log((PKNa*nao + ko)/(PKNa*nai + ki)) # mV
+ENa = ((R*T)/F)*log(nao/nai) # mV
+
+expressions("ep.IK1")
+GK1 = Conditional(Eq(celltype, 1.0), 1.2*GK1_b, Conditional(Eq(celltype, 2.0), 1.3*GK1_b, GK1_b)) # mS/uF
+IK1_IK1 = (xk1*(rk1*(GK1*sqrt(ko))))*(-EK + v) # A/F
+rk1 = 1.0/(exp(((-2.6)*ko + (v + 105.8))/9.493) + 1.0) # ms
+txk1 = 122.2/(exp((-(v + 127.2))/20.36) + exp((v + 236.8)/69.33)) # ms
+xk1ss = 1.0/(exp((-((2.5538*ko + v) + 144.59))/(1.5692*ko + 3.8115)) + 1.0)
+dxk1_dt = (-xk1 + xk1ss)/txk1
+
+expressions("ep.IKb")
+GKb = Conditional(Eq(celltype, 1.0), 0.6*GKb_b, GKb_b) # mS/uF
+IKb_IKb = (GKb*xkb)*(-EK + v) # A/F
+xkb = 1.0/(exp((-(v - 14.48))/18.34) + 1.0)
+
+expressions("ep.IKs")
+GKs = Conditional(Eq(celltype, 1.0), 1.4*GKs_b, GKs_b) # mS/uF
+IKs_IKs = (xs2*(xs1*(GKs*KsCa)))*(-EKs + v) # A/F
+KsCa = 1.0 + 0.6/((3.8e-5/cai)**1.4 + 1.0)
+txs1 = 817.3 + 1.0/(0.0002326*exp((v + 48.28)/17.8) + 0.001292*exp((-(v + 210.0))/230.0)) # ms
+txs2 = 1.0/(0.01*exp((v - 50.0)/20.0) + 0.0193*exp((-(v + 66.54))/31.0)) # ms
+xs1ss = 1.0/(exp((-(v + 11.6))/8.932) + 1.0)
+xs2ss = xs1ss
+dxs1_dt = (-xs1 + xs1ss)/txs1
+dxs2_dt = (-xs2 + xs2ss)/txs2
+
+expressions("ep.INaL")
+GNaL = Conditional(Eq(celltype, 1.0), 0.6*GNaL_b, GNaL_b) # mS/uF
+INaL_INaL = (mL*(GNaL*(-ENa + v)))*(fINaLp*hLp + hL*(1.0 - fINaLp)) # A/F
+fINaLp = 1.0/(1.0 + KmCaMK/CaMKa)
+hLss = 1.0/(exp((v + 87.61)/7.488) + 1.0)
+hLssp = 1.0/(exp((v + 93.81)/7.488) + 1.0)
+mLss = 1.0/(exp((-(v + 42.85))/5.264) + 1.0)
+thLp = 3.0*thL # ms
+tmL = tm # ms
+dhL_dt = (-hL + hLss)/thL
+dhLp_dt = (-hLp + hLssp)/thLp
+dmL_dt = (-mL + mLss)/tmL
+
+expressions("ep.ICab")
+ICab_ICab = ((vffrt*(PCab*4.0))*(cai*exp(2.0*vfrt) - 0.341*cao))/(exp(2.0*vfrt) - 1.0) # A/F
+
+expressions("ep.INab")
+INab_INab = ((PNab*vffrt)*(nai*exp(vfrt) - nao))/(exp(vfrt) - 1.0) # A/F
+
+expressions("ep.IpCa")
+IpCa_IpCa = (GpCa*cai)/(KmCap + cai) # A/F
+
+expressions("ep.membrane")
+Istim = Conditional(And(Lt(stimStart, t), Ge(duration, -stimStart + t)), amp, 0.0) # A/F
+vffrt = (F*(F*v))/((R*T)) # C/mol
+vfrt = (F*v)/((R*T))
+dv_dt = -(Istim + (ICab_ICab + (IpCa_IpCa + (IKb_IKb + (INab_INab + (INaK_INaK + (INaCa_ss + (INaCa_i_INaCa_i + (IK1_IK1 + (IKs_IKs + (IKr_IKr + (ICaK + (ICaNa + (ICaL_ICaL + (Ito_Ito + (INaL_INaL + INa_INa)))))))))))))))) # mV
+
+expressions("land")
+J_TRPN = dCaTRPN_dt*trpnmax
+
+expressions("ep.diff")
+Jdiff = (-cai + cass)/0.2 # mM/ms
+JdiffK = (-ki + kss)/2.0 # mM/ms
+JdiffNa = (-nai + nass)/2.0 # mM/ms
+
+expressions("ep.SERCA")
+Jleak = (0.0039375*cansr)/15.0 # mM/ms
+Jup = -Jleak + (Jupnp*(1.0 - fJupp) + Jupp*fJupp) # mM/ms
+Jupnp = (cai*(upScale*0.004375))/(cai + 0.00092) # mM/ms
+Jupp = (cai*((upScale*2.75)*0.004375))/((cai + 0.00092) - 0.00017) # mM/ms
+fJupp = 1.0/(1.0 + KmCaMK/CaMKa)
+upScale = Conditional(Eq(celltype, 1.0), 1.3, 1.0)
+
+expressions("ep.ryr")
+Jrel = Jrelnp*(1.0 - fJrelp) + Jrelp*fJrelp # mM/ms
+Jrel_inf = Conditional(Eq(celltype, 2.0), 1.7*Jrel_inf_temp, Jrel_inf_temp)
+Jrel_inf_temp = ((-ICaL_ICaL)*a_rel)/(1.0*(1.5/cajsr)**8 + 1.0)
+Jrel_infp = Conditional(Eq(celltype, 2.0), 1.7*Jrel_temp, Jrel_temp)
+Jrel_temp = ((-ICaL_ICaL)*a_relp)/((1.5/cajsr)**8 + 1.0)
+a_rel = 0.5*bt # ms
+a_relp = 0.5*btp # ms
+btp = 1.25*bt # ms
+fJrelp = 1.0/(1.0 + KmCaMK/CaMKa)
+tau_rel = Conditional(Lt(tau_rel_temp, 0.001), 0.001, tau_rel_temp) # ms
+tau_rel_temp = bt/(1.0 + 0.0123/cajsr) # ms
+tau_relp = Conditional(Lt(tau_relp_temp, 0.001), 0.001, tau_relp_temp) # ms
+tau_relp_temp = btp/(1.0 + 0.0123/cajsr) # ms
+dJrelnp_dt = (Jrel_inf - Jrelnp)/tau_rel
+dJrelp_dt = (Jrel_infp - Jrelp)/tau_relp
+
+expressions("ep.trans_flux")
+Jtr = (-cajsr + cansr)/100.0 # mM/ms
+
+expressions("land.tension")
+Ka = (((0.001*Tref)*h_land)*(As*S + Aw*W))/rs
+Ta = (((0.001*Tref)*h_land)*(S*(Zs + 1.0) + W*Zw))/rs
+h_land = Max(0.0, h_raw)
+h_raw = beta0*((Lambda_c + Min(0.87, Lambda_c)) - 1.87) + 1.0
+
+expressions("land.kinematics")
+Lambda = SL/SL0
+Lambda_c = Min(1.2, Lambda)
+dLambda_land = dSL/SL0
+

@@ -6,7 +6,7 @@ import zipfile
 from datetime import date
 
 import pytest
-from helpers import REPO, write_checkout
+from helpers import REPO, make_composition, make_model, write_checkout
 
 import odezoo.registry
 from odezoo.errors import ModelNotFound, RegistryError
@@ -18,6 +18,7 @@ from odezoo.registry import (
     load_checkout,
     resolve_commit,
 )
+from odezoo.schema import model_to_dict
 
 
 def test_load_checkout(checkout):
@@ -39,15 +40,24 @@ def test_missing_models_folder(tmp_path):
 
 def test_build_and_from_json_round_trip(checkout):
     data = build(checkout, commit="a" * 40, built=date(2026, 11, 1))
-    assert (data["schema"], data["commit"], data["built"]) == (1, "a" * 40, "2026-11-01")
+    assert (data["schema"], data["commit"], data["built"]) == (2, "a" * 40, "2026-11-01")
     reg = from_json(json.loads(json.dumps(data)))
     assert reg.models == load_checkout(checkout).models
     assert reg.root is None and reg.mirror_base == MIRROR_BASE
 
 
-def test_from_json_rejects_unknown_schema():
-    with pytest.raises(RegistryError, match="schema"):
-        from_json({"schema": 2, "commit": None, "built": "2026-11-01", "models": []})
+def test_registry_reads_schema_1_and_refuses_newer():
+    def doc(schema, model):
+        return {"schema": schema, "commit": None, "built": "2026-12-01", "models": [model]}
+
+    composed = model_to_dict(make_composition())
+    reg = from_json(json.loads(json.dumps(doc(2, composed))))
+    assert reg.models["torord_dyn_cl_land_2017"] == make_composition()
+    assert from_json(doc(1, model_to_dict(make_model()))).models == {
+        "beeler_reuter_1977": make_model()
+    }
+    with pytest.raises(RegistryError, match="install a matching version of odezoo"):
+        from_json(doc(3, composed))
 
 
 def test_load_precedence(checkout, tmp_path, monkeypatch):

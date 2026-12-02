@@ -50,7 +50,8 @@ odezoo values cell_type --json
 `odezoo info ID` shows a model's paper with its DOI and PubMed links, the other models in its
 family, its description (which says, for example, which parameter selects the cell type, or which
 inputs a contraction model expects), and a table of its versions: format, date added, licence, and
-where each comes from. `--json` prints the model as JSON, with each version's sha256.
+where each comes from. For a composed model it also shows how it was composed, and its splits.
+`--json` prints the model as JSON, with each version's sha256.
 
 ```
 odezoo info tentusscher_2006_epi

@@ -47,16 +47,16 @@ jobs:
           ODEZOO_REGISTRY_COMMIT: ${{ github.sha }}
         run: odezoo --registry . registry build -o "${RUNNER_TEMP}/registry.json"
 
-      # The tools that write the site. They need gotranx, scipy and matplotlib, which only the
-      # docs extra installs, so this is the one job where the simulator's tests can run: a skip
-      # here would hide them, so one fails the step.
-      - name: Test the docs tools
+      # The tools that write the site, and composing (`registry add composition`). They need
+      # gotranx, scipy and matplotlib, which only the docs extra installs, so this is the one job
+      # where their tests can run: a skip here would hide them, so one fails the step.
+      - name: Test the tools that need gotranx
         shell: bash
         run: |
-          python -m pytest tests/test_simulate_models.py tests/test_model_pages.py -rs \
-            | tee "${RUNNER_TEMP}/tools-tests.log"
+          python -m pytest tests/test_simulate_models.py tests/test_model_pages.py \
+            tests/test_compose.py -rs | tee "${RUNNER_TEMP}/tools-tests.log"
           if grep -q "SKIPPED" "${RUNNER_TEMP}/tools-tests.log"; then
-            echo "the docs tools' tests were skipped"; exit 1
+            echo "the tests of the tools that need gotranx were skipped"; exit 1
           fi
 
       # Every model's default version, simulated for its page. A model that fails is reported
