@@ -1,7 +1,6 @@
 import json
 from pathlib import Path
 
-
 import pytest
 from helpers import COMMIT, composition_dict, make_composition, make_model, model_dict
 

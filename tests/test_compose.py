@@ -126,9 +126,7 @@ def test_same_composition_with_other_splits_says_so(tmp_path):
     root = compose_checkout(tmp_path)
     add(root)
     recipe = root / "recipe.toml"
-    recipe.write_text(
-        recipe.read_text() + '\n[splits.extra]\ninputs = ["cai"]\noutputs = ["Ta"]\n'
-    )
+    recipe.write_text(recipe.read_text() + '\n[splits.extra]\ninputs = ["cai"]\noutputs = ["Ta"]\n')
     o = add(root, name=None, description=None)
     assert o.action == "unchanged"
     assert o.detail == "the same composition as version v1; its splits are edited in model.toml"
