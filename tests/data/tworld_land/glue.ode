@@ -1,0 +1,24 @@
+# land_2017 coupled to tworld_no_contraction as tworld v1's contraction component is coupled, with that
+# component's parameters and PKA's effects on it, at a fixed length. Land is in s, so its rates
+# are T-World's (1/ms) times 1000. In a block for part X, bare names are X's.
+
+expressions("land")
+replace Ca = 1000.0*ep.cai
+replace k_trpn = 78.54
+replace ntrpn = 1.65
+replace nTm = 2.036
+replace ku = 26.26
+replace kuw = 1000.0*0.026*10.15996
+replace kws = 1000.0*0.004*3.94046*(1.0 + ep.fMyBPC_PKA/2.0)
+replace Tref = 80000.0
+fPKA_TnI = 1.45 - 0.45*(1.0 - ep.fTnI_PKA)/(1.0 - 0.0031)
+replace ca50_ref = 0.7645*fPKA_TnI
+# A replaced derivative is written in ms: gotranx's rescaling of Land's derivatives from 1/s to
+# 1/ms (the factor 0.001) is part of the expression it replaces.
+replace dB_dt = 0.001*(kb*Min(CaTRPN**(-nTm/2.0), 100.0)*U - ku*CaTRPN**(nTm/2.0)*B)
+replace dW_dt = 0.001*(kuw*U*(1.0 + ep.fMyBPC_PKA/2.0) - (kwu + kws + gwu)*W)
+replace Ta = (1.0 + 0.26*ep.fMyBPC_PKA)*h_land*Tref/rs*(S*(Zs + 1.0) + W*Zw)/1000.0
+bound_ca_rate = dCaTRPN_dt
+
+expressions("ep")
+replace d_contraction_Ca_TRPN = land.bound_ca_rate
