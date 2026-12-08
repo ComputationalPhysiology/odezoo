@@ -34,7 +34,7 @@ def test_upstream_pmr_serves_the_same_bytes():
 
 def test_seed_models():
     models = load_checkout(REPO).models
-    assert len(models) == 52
+    assert len(models) == 59
     for family in ("tentusscher_2004", "tentusscher_2006", "sakmann_2000"):
         assert sorted(m.id for m in models.values() if m.family == family) == [
             f"{family}_endo",
@@ -46,6 +46,13 @@ def test_seed_models():
         "ohara_rudy_2011_land_2017",
         "puglisi_bers_2001",
         "torord_dyn_cl_land_2017",
+        "torord_dyn_cl_musgrave_2025",
+        "torord_dyn_cl_rice_2008",
+        "torord_dyn_cl_tewari_2016",
+        "tworld_musgrave_2025",
+        "tworld_no_contraction",
+        "tworld_rice_2008",
+        "tworld_tewari_2016",
     ]
     # jtmff/TWorld said GPL v3 at the pinned commit, and relicensed the unchanged file under MIT
     # in aefb012; v1 is our fix of it, so it is MIT too.
@@ -82,6 +89,29 @@ def test_compositions_name_their_parts_and_splits():
         zeta = version.splits["zeta"]
         assert (zeta.inputs, zeta.outputs) == (("S", "W"), ("Zs", "Zw", "Ta"))
         assert version.license == licences[model_id]
+
+
+def test_contraction_compositions_name_their_parts_and_splits():
+    models = load_checkout(REPO).models
+    eps = {
+        "torord_dyn_cl": (("ep", "torord_dyn_cl", "github-11e463d", "ms"), "GPL-3.0-only"),
+        "tworld": (("ep", "tworld_no_contraction", "v1", "ms"), "MIT"),
+    }
+    contraction = {
+        "rice_2008": (("rice", "rice_2008", "github-6e5a5aa", "s"), ["cai", "trpn"]),
+        "tewari_2016": (("tewari", "tewari_2016", "github-6e5a5aa", "s"), ["cai", "trpn"]),
+        "musgrave_2025": (("musgrave", "musgrave_2025", "github-6e5a5aa", "s"), ["cai", "catn"]),
+    }
+    for ep_id, (ep, licence) in eps.items():
+        for con_id, (con, splits) in contraction.items():
+            (version,) = models[f"{ep_id}_{con_id}"].versions
+            composition = version.composition
+            assert composition is not None
+            parts = [(p.name, p.model, p.version, p.time_unit) for p in composition.parts]
+            assert parts == [ep, con]
+            assert list(version.splits) == splits
+            assert version.splits["cai"].inputs == ("cai",)
+            assert version.license == licence
 
 
 def test_species_are_plain_names():

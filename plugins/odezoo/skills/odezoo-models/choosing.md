@@ -95,13 +95,13 @@ state.
 |---|---|
 | Teaching, fast qualitative tissue runs | `fitzhugh_nagumo_1961` (2 states), `beeler_reuter_1977` (8, canine) |
 | Human ventricle, tissue scale | `tentusscher_2006_*` (19 states, separate endo/mid/epi files) |
-| Human ventricle, detailed | `ohara_rudy_2011` (41), `torord_dyn_cl` (45, ToR-ORd with dynamic chloride, GPL), `tworld` (93, 2025; only its fixed version `v1`, added after odezoo 0.2, loads: [gotchas.md](gotchas.md)), `grandi_2010` (39; does not load) |
+| Human ventricle, detailed | `ohara_rudy_2011` (41), `torord_dyn_cl` (45, ToR-ORd with dynamic chloride, GPL), `tworld` (93, 2025; only its fixed version `v1`, added after odezoo 0.2, loads: [gotchas.md](gotchas.md); `tworld_no_contraction`, 87 states, is `v1` without its built-in Land, for composing, and does not contract alone), `grandi_2010` (39; does not load) |
 | Human atrium | `courtemanche_1998` (21; slow to load with gotranx's default guards), `maleckar_2008` (30), `nygren_1998` (does not load) |
 | Human Purkinje | `stewart_2009` (20) |
 | Sinoatrial node (rabbit) | `zhang_2000`, `dokos_1996`, `demir_1999` |
 | Animal ventricle | guinea pig `luo_rudy_1991`, `faber_rudy_2000`; canine `fox_2002`, `hund_rudy_2004` (times out); rabbit `puglisi_bers_2001` (unreviewed; does not load); rat `pandit_2001`; mouse `bondarenko_2004`, `wang_sobie_2008` |
 | Contraction (myofilament) | `land_2017` (human, 7 states, used with O'Hara-Rudy/ToR-ORd), `lewalle_2024`, `rice_2008` (rat), `tran_2010`, `tewari_2016`, `marzban_2020`, `rdq20_mf`, `musgrave_2025` (atrial) |
-| EP and contraction, composed | `torord_dyn_cl_land_2017` (52, GPL) and `ohara_rudy_2011_land_2017` (48), added after odezoo 0.2: the EP model and `land_2017` coupled both ways, in ms, with Land not calibrated; each version lists how to split it for a tissue model |
+| EP and contraction, composed | `torord_dyn_cl_land_2017` (52, GPL) and `ohara_rudy_2011_land_2017` (48), added after odezoo 0.2: the EP model and `land_2017` coupled both ways, in ms, with Land not calibrated; each version lists how to split it for a tissue model. With `rice_2008`, `tewari_2016` or `musgrave_2025` instead of Land: `torord_dyn_cl_rice_2008` (54), `torord_dyn_cl_tewari_2016` (57), `torord_dyn_cl_musgrave_2025` (52), and on `tworld_no_contraction` `tworld_rice_2008` (96), `tworld_tewari_2016` (99), `tworld_musgrave_2025` (94); no paper couples these pairs, and the contraction models keep their rat (Rice: normalised `Ta`) or atrial parameters |
 | Circulation | `regazzoni_2022` (closed loop, four chambers, 12 states) |
 
 The contraction and circulation models are gotranx `.ode` files in seconds; most electrophysiology
