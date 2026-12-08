@@ -1,0 +1,45 @@
+id = "tworld_tewari_2016"
+name = "T-World + Tewari 2016, coupled both ways"
+description = "T-World without its own contraction model (`tworld_no_contraction`) and Tewari 2016, coupled both ways as T-World couples its own contraction model (Land 2017). No paper couples these two models: the pairing is odezoo's. T-World's cytosolic calcium `cai` drives Tewari's troponin, whose rate of binding, `bound_ca_rate` (including the change of filament overlap with stretch), drives T-World's low-affinity troponin buffer (`d_contraction_Ca_TRPN`). PKA's effects on contraction, which T-World applies to Land, are not applied. Neither part is calibrated: Tewari's parameters are those of rat myocardium, coupled here to a human EP model. With T-World's calcium transient (peak `cai` about 0.7 µM, below Tewari's calcium sensitivity), `Ta` peaks at about 0.07 kPa: the model barely contracts. A tissue model sets two new parameters, the fibre stretch `lmbda` (1 at rest) and its rate `dLambda` (in 1/ms). `Ta` is the active tension in kPa. Tewari's `T` and `v` are renamed `T_tewari` and `v_tewari`. The `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
+categories = ["excitation_contraction_coupling"]
+keywords = ["active tension", "epicardial", "midmyocardial"]
+species = "human"
+cell_type = "ventricular myocyte, endocardial"
+reviewed = false
+
+[[versions]]
+id = "v1"
+format = "ode"
+sha256 = "91ddeaf444d52df67e824311bcefc24cb104afdaefec347332c7e88f4993036e"
+license = "MIT"
+file = "v1.ode"
+added = 2026-12-08
+
+[versions.composition]
+time_unit = "ms"
+glue = "v1.glue.ode"
+glue_sha256 = "39f114c0ac531acb29444c1e13d704b8023409f162471db4982f25567c16acd6"
+gotranx = "2.11.0"
+
+[[versions.composition.parts]]
+name = "ep"
+model = "tworld_no_contraction"
+version = "v1"
+time_unit = "ms"
+
+[[versions.composition.parts]]
+name = "tewari"
+model = "tewari_2016"
+version = "github-6e5a5aa"
+time_unit = "s"
+rename = { T = "T_tewari", v = "v_tewari" }
+
+[versions.splits.cai]
+description = "Calcium crosses to mechanics, and the rate of bound troponin back to EP."
+inputs = ["cai"]
+outputs = ["Ta", "bound_ca_rate"]
+
+[versions.splits.trpn]
+description = "Bound troponin crosses to mechanics, and the crossbridge force back to troponin."
+inputs = ["CaL", "CaH"]
+outputs = ["Ta", "F_XB"]
