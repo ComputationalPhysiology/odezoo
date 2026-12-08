@@ -1,0 +1,25 @@
+# How ep (ToR-ORd-dynCl) and rice (Rice 2008) are coupled, both ways, as Margara et al.
+# (2021) coupled Land 2017 to ToR-ORd: Rice's troponin replaces ToR-ORd's troponin buffer.
+# In a block for part X, bare names are X's; another part's are written part.name.
+
+parameters("rice",
+lmbda = 1.0,
+dLambda = ScalarParam(0.0, unit="1/ms")
+)
+
+expressions("rice")
+replace Ca = 1000.0*ep.cai
+replace SL = lmbda*SL0
+replace dSL = 1000.0*dLambda*SL0
+# The rate of bound troponin, bound_ca = TRPNCaL + SOVFthin*FrSBXB*(TRPNCaH - TRPNCaL), in 1/ms:
+# the state derivatives are in the composition's time unit, dSL is in um/s. Rice et al.'s own
+# CellML couples it the same way (dTropTot).
+dL_ov_dSL = Conditional(Lt(SL, len_thick), 0.5, 0.0) + Conditional(Gt(len_thin - SL/2.0, len_hbare/2.0), 0.5, 0.0)
+dSOVFthin_dSL = Conditional(Gt(L_ov, 0.0), dL_ov_dSL/len_thin, 0.0)
+dFrSBXB = (dXBprer_dt + dXBpostr_dt)/(XBprer_max + XBpostr_max)
+bound_ca_rate = dTRPNCaL_dt + (0.001*dSL*dSOVFthin_dSL*FrSBXB + SOVFthin*dFrSBXB)*(TRPNCaH - TRPNCaL) + SOVFthin*FrSBXB*(dTRPNCaH_dt - dTRPNCaL_dt)
+J_TRPN = ep.trpnmax*bound_ca_rate
+
+expressions("ep")
+replace Bcai = 1.0/(1.0 + cmdnmax*kmcmdn/(cai + kmcmdn)**2)
+dcai_dt += -Bcai*rice.J_TRPN

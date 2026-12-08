@@ -1,0 +1,46 @@
+id = "torord_dyn_cl_rice_2008"
+name = "ToR-ORd-dynCl + Rice 2008, coupled both ways"
+description = "ToR-ORd-dynCl and Rice 2008, coupled both ways as Margara et al. (2021) coupled Land 2017 to ToR-ORd. No paper couples these two models: the pairing is odezoo's (Zile and Trayanova coupled Rice 2008 to ten Tusscher 2006, with Rice refitted to human data). ToR-ORd's cytosolic calcium `cai` drives Rice's troponin, which replaces ToR-ORd's own troponin buffer, and the troponin flux `J_TRPN` (ToR-ORd's `trpnmax` times `bound_ca_rate`, the rate of bound troponin, as Rice et al.'s CellML writes it) enters ToR-ORd's calcium balance. Neither part is calibrated: Rice's parameters are the paper's rat ones at 22.5 °C, and its `Ta` is normalised (`Ta_max` = 1), not in kPa. With ToR-ORd's calcium transient (peak `cai` about 0.9 µM, below Rice's calcium sensitivity), `Ta` peaks at about 0.5% of `Ta_max`: the model barely contracts. A tissue model sets two new parameters, the fibre stretch `lmbda` (1 at rest) and its rate `dLambda` (in 1/ms). Rice's `P` is renamed `P_rice`. The `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
+categories = ["excitation_contraction_coupling"]
+keywords = ["active tension", "epicardial", "midmyocardial"]
+species = "human"
+cell_type = "ventricular myocyte, endocardial"
+reviewed = false
+
+[[versions]]
+id = "v1"
+format = "ode"
+sha256 = "5a4ff905c53be23838169be05fe24ca1a0bb01ad7ce598e85d1c9fc1ffe6d605"
+license = "GPL-3.0-only"
+file = "v1.ode"
+added = 2026-12-08
+
+[versions.composition]
+time_unit = "ms"
+glue = "v1.glue.ode"
+glue_sha256 = "694d0c288977e5f0bae5729bcda9ac8ff4520ca54ee2ccba34e9ad0107e7ca8a"
+gotranx = "2.11.0"
+myokit = "1.41.0"
+
+[[versions.composition.parts]]
+name = "ep"
+model = "torord_dyn_cl"
+version = "github-11e463d"
+time_unit = "ms"
+
+[[versions.composition.parts]]
+name = "rice"
+model = "rice_2008"
+version = "github-6e5a5aa"
+time_unit = "s"
+rename = { P = "P_rice" }
+
+[versions.splits.cai]
+description = "Calcium crosses to mechanics, and troponin's flux back to EP, with the rates of Rice's regulatory units without crossbridges (N_NoXB, P_NoXB), which stay with EP."
+inputs = ["cai"]
+outputs = ["Ta", "J_TRPN", "kn_pT", "kp_nT"]
+
+[versions.splits.trpn]
+description = "Bound troponin crosses to mechanics; back cross the fraction of strongly bound crossbridges and its rate, which Rice's bound troponin depends on, and the rates of the regulatory units without crossbridges."
+inputs = ["TRPNCaL", "TRPNCaH"]
+outputs = ["Ta", "FrSBXB", "dFrSBXB", "kn_pT", "kp_nT"]
