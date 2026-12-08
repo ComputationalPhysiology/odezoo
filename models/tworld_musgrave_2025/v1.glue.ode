@@ -1,0 +1,19 @@
+# How ep (T-World without its contraction model, tworld_no_contraction) and musgrave
+# (Musgrave 2025) are coupled, both ways, as T-World couples its own contraction model:
+# Musgrave's troponin drives T-World's low-affinity troponin buffer.
+# In a block for part X, bare names are X's; another part's are written part.name.
+
+parameters("musgrave",
+lmbda = 1.0,
+dLambda = ScalarParam(0.0, unit="1/ms")
+)
+
+expressions("musgrave")
+replace Ca = 1000.0*ep.cai
+replace SL = lmbda*SL0
+replace dSL = 1000.0*dLambda*SL0
+# The rate of bound troponin, in 1/ms (state derivatives are in the composition's time unit)
+bound_ca_rate = dCaTn_dt
+
+expressions("ep")
+replace d_contraction_Ca_TRPN = musgrave.bound_ca_rate

@@ -1,0 +1,45 @@
+id = "tworld_musgrave_2025"
+name = "T-World + Musgrave 2025, coupled both ways"
+description = "T-World without its own contraction model (`tworld_no_contraction`) and Musgrave 2025, coupled both ways as T-World couples its own contraction model (Land 2017). No paper couples these two models: the pairing is odezoo's. T-World's cytosolic calcium `cai` drives Musgrave's troponin, whose rate of binding, `bound_ca_rate`, drives T-World's low-affinity troponin buffer (`d_contraction_Ca_TRPN`). PKA's effects on contraction, which T-World applies to Land, are not applied. Neither part is calibrated: Musgrave's parameters are those fitted to human atrial trabeculae (non-diabetic, 37 °C), coupled here to a ventricular EP model. A tissue model sets two new parameters, the fibre stretch `lmbda` (1 at rest) and its rate `dLambda` (in 1/ms). `Ta` is the active tension in kPa. Musgrave's `T` is renamed `T_musgrave`. The `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
+categories = ["excitation_contraction_coupling"]
+keywords = ["active tension", "epicardial", "midmyocardial"]
+species = "human"
+cell_type = "ventricular myocyte, endocardial"
+reviewed = false
+
+[[versions]]
+id = "v1"
+format = "ode"
+sha256 = "17c1827bbc786f3637c9085dc7e090290b292f8996dc3736539e228a8db1a05a"
+license = "MIT"
+file = "v1.ode"
+added = 2026-12-08
+
+[versions.composition]
+time_unit = "ms"
+glue = "v1.glue.ode"
+glue_sha256 = "48c7db7efc481e257d53b3b7bde54f6cca08932c76d1e21fc3ac0ce84c8216d1"
+gotranx = "2.11.0"
+
+[[versions.composition.parts]]
+name = "ep"
+model = "tworld_no_contraction"
+version = "v1"
+time_unit = "ms"
+
+[[versions.composition.parts]]
+name = "musgrave"
+model = "musgrave_2025"
+version = "github-6e5a5aa"
+time_unit = "s"
+rename = { T = "T_musgrave" }
+
+[versions.splits.cai]
+description = "Calcium crosses to mechanics, and the rate of bound troponin back to EP."
+inputs = ["cai"]
+outputs = ["Ta", "bound_ca_rate"]
+
+[versions.splits.catn]
+description = "Bound troponin crosses to mechanics; nothing crosses back."
+inputs = ["CaTn"]
+outputs = ["Ta"]
