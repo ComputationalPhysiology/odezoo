@@ -381,7 +381,8 @@ class Model:
     reviewed : bool
         True once a maintainer has run the model and compared it with the paper
     paper : Paper | None
-        The paper that describes the model; None for a model whose versions are all compositions
+        The paper that describes the model; None for a model whose versions are all compositions,
+        or derived from one
     versions : tuple[Version, ...]
         Every version, oldest first
     family : str | None
@@ -1177,8 +1178,16 @@ def parse_model(data: Mapping[str, Any], *, where: str) -> Model:
         raise f.error("versions", "needs at least one version")
     versions = tuple(_version(t) for t in version_tables)
     composed = [v for v in versions if v.composition is not None]
-    if paper is None and len(composed) < len(versions):
-        raise f.error("paper", "is required, unless every version is a composition")
+    # Our own work: the compositions, and the versions derived from them, such as one with its
+    # initial values at steady state. Versions are in the order they were added.
+    ours = {v.id for v in composed}
+    for v in versions:
+        if v.derived_from in ours:
+            ours.add(v.id)
+    if paper is None and len(ours) < len(versions):
+        raise f.error(
+            "paper", "is required, unless every version is a composition or derived from one"
+        )
     description = f.string("description")
     if composed and description is None:
         raise f.error("description", "is required for a composed model")

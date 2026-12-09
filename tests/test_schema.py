@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -311,7 +312,26 @@ def test_paper_is_required_unless_every_version_is_a_composition():
     data["versions"].append({**plain, "id": "v2", "sha256": "b" * 64, "file": "v2.cellml"})
     with pytest.raises(RegistryError) as e:
         parse_model(data, where="test")
-    assert e.value.field == "paper" and "unless every version is a composition" in str(e.value)
+    assert e.value.field == "paper" and "a composition or derived from one" in str(e.value)
+
+
+def test_a_version_derived_from_a_composition_needs_no_paper():
+    # Such as the composition with its initial values at steady state
+    data = composition_dict()
+    del data["paper"]
+    paced = {
+        "id": "v2",
+        "format": "ode",
+        "time_unit": "ms",
+        "sha256": "b" * 64,
+        "license": "GPL-3.0-only",
+        "file": "v2.ode",
+        "derived_from": "v1",
+        "added": date(2026, 12, 9),
+    }
+    edited = {**paced, "id": "v3", "sha256": "d" * 64, "file": "v3.ode", "derived_from": "v2"}
+    data["versions"] += [paced, edited]
+    assert [v.id for v in parse_model(data, where="test").versions] == ["v1", "v2", "v3"]
 
 
 def test_composition_needs_a_description():
