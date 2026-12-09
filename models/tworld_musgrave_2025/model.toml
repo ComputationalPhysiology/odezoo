@@ -1,6 +1,6 @@
 id = "tworld_musgrave_2025"
 name = "T-World + Musgrave 2025, coupled both ways"
-description = "T-World without its own contraction model (`tworld_no_contraction`) and Musgrave 2025, coupled both ways as T-World couples its own contraction model (Land 2017). No paper couples these two models: the pairing is odezoo's. T-World's cytosolic calcium `cai` drives Musgrave's troponin, whose rate of binding, `bound_ca_rate`, drives T-World's low-affinity troponin buffer (`d_contraction_Ca_TRPN`). PKA's effects on contraction, which T-World applies to Land, are not applied. Neither part is calibrated: Musgrave's parameters are those fitted to human atrial trabeculae (non-diabetic, 37 °C), coupled here to a ventricular EP model. A tissue model sets two new parameters, the fibre stretch `lmbda` (1 at rest) and its rate `dLambda` (in 1/ms). `Ta` is the active tension in kPa. Musgrave's `T` is renamed `T_musgrave`. The `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
+description = "T-World without its own contraction model (`tworld_no_contraction`) and Musgrave 2025, coupled both ways as T-World couples its own contraction model (Land 2017). No paper couples these two models: the pairing is odezoo's. T-World's cytosolic calcium `cai` drives Musgrave's troponin, whose rate of binding, `bound_ca_rate`, drives T-World's low-affinity troponin buffer (`d_contraction_Ca_TRPN`). PKA's effects on contraction, which T-World applies to Land, are not applied. Neither part is calibrated: Musgrave's parameters are those fitted to human atrial trabeculae (non-diabetic, 37 °C), coupled here to a ventricular EP model. At steady state at 1 Hz (`v2`), `cai` peaks at about 0.30 µM and `Ta` at about 3 kPa; on the first beats of `v1`, `Ta` is three to six times that. `v2`, the default, is `v1` with its initial values paced to steady state at 1 Hz; `v1` starts from its parts' own initial values and takes many beats to settle. A tissue model sets two new parameters, the fibre stretch `lmbda` (1 at rest) and its rate `dLambda` (in 1/ms). `Ta` is the active tension in kPa. Musgrave's `T` is renamed `T_musgrave`. The `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
 categories = ["excitation_contraction_coupling"]
 keywords = ["active tension", "epicardial", "midmyocardial"]
 species = "human"
@@ -33,6 +33,27 @@ model = "musgrave_2025"
 version = "github-6e5a5aa"
 time_unit = "s"
 rename = { T = "T_musgrave" }
+
+[versions.splits.cai]
+description = "Calcium crosses to mechanics, and the rate of bound troponin back to EP."
+inputs = ["cai"]
+outputs = ["Ta", "bound_ca_rate"]
+
+[versions.splits.catn]
+description = "Bound troponin crosses to mechanics; nothing crosses back."
+inputs = ["CaTn"]
+outputs = ["Ta"]
+
+[[versions]]
+id = "v2"
+format = "ode"
+time_unit = "ms"
+sha256 = "d1d657037d5aebb06d28e6343b762c49b110cc4cdcfd5e8a80d5b10b2d8683e4"
+license = "MIT"
+file = "v2.ode"
+derived_from = "v1"
+added = 2026-12-08
+notes = "v1 with steady-state initial values. tools/steady_state.py paced v1 at 1 Hz (period 1000 ms) from its own initial values, at fixed length (lmbda = 1, dLambda = 0), endocardial (celltype = 0) and with every other parameter at its default, until no state changed over a beat by more than 1e-7 of its value plus 1e-10, extrapolating along the slowest mode to save beats (ToR-ORd-dynCl's chloride and T-World's slowest states settle over thousands of beats). Only the initial values differ from v1; the file's header says how many beats it took. v1 starts from its parts' own initial values, which are not a steady state of the coupled model: its first 10 to 25 beats differ from beat to beat."
 
 [versions.splits.cai]
 description = "Calcium crosses to mechanics, and the rate of bound troponin back to EP."

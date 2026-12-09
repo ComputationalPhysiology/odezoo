@@ -319,3 +319,43 @@ def test_tworld_no_contraction_with_land_matches_tworld() -> None:
         a, b = v1.trace(s1, v1.p0, name), rebuilt.trace(s2, rebuilt.p0, name)
         limit = tolerance if tolerance is not None else 1e-3 * np.abs(a).max()
         assert np.abs(a - b).max() < limit, name
+
+
+def _steady_state_tool() -> Any:
+    """Return `tools/steady_state.py` as a module
+
+    Returns
+    -------
+    Any
+        The module
+    """
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location(
+        "steady_state", REPO / "tools" / "steady_state.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("steady_state", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("model_id", COMPOSED)
+def test_v2_is_v1_with_other_initial_values(model_id: str) -> None:
+    v1 = (MODELS / model_id / "v1.ode").read_bytes().decode("utf-8")
+    v2 = (MODELS / model_id / "v2.ode").read_bytes().decode("utf-8")
+    header, body = v2.split("\n\n", 1)
+    assert header.startswith("# Initial values: the state at the start of a beat after ")
+    ode = gotranx.load_ode(MODELS / model_id / "v2.ode")
+    values = {s.name: float(s.value) for s in ode.states}
+    assert _steady_state_tool().with_initial_values(v1, values) == body
+
+
+@pytest.mark.parametrize("model_id", COMPOSED)
+def test_v2_starts_at_steady_state(model_id: str) -> None:
+    # v1 starts from its parts' initial values, and takes tens of beats to settle
+    model = Model(gotranx.load_ode(MODELS / model_id / "v2.ode"))
+    end = model.run(model.y0, model.p0, 1000.0, rtol=1e-9).y[:, -1]
+    assert np.max(np.abs(end - model.y0) / (np.abs(model.y0) + 1e-4)) < 1e-5

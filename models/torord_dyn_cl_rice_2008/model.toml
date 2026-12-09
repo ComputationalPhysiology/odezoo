@@ -1,6 +1,6 @@
 id = "torord_dyn_cl_rice_2008"
 name = "ToR-ORd-dynCl + Rice 2008, coupled both ways"
-description = "ToR-ORd-dynCl and Rice 2008, coupled both ways as Margara et al. (2021) coupled Land 2017 to ToR-ORd. No paper couples these two models: the pairing is odezoo's (Zile and Trayanova coupled Rice 2008 to ten Tusscher 2006, with Rice refitted to human data). ToR-ORd's cytosolic calcium `cai` drives Rice's troponin, which replaces ToR-ORd's own troponin buffer, and the troponin flux `J_TRPN` (ToR-ORd's `trpnmax` times `bound_ca_rate`, the rate of bound troponin, as Rice et al.'s CellML writes it) enters ToR-ORd's calcium balance. Neither part is calibrated: Rice's parameters are the paper's rat ones at 22.5 °C, and its `Ta` is normalised (`Ta_max` = 1), not in kPa. With ToR-ORd's calcium transient (peak `cai` about 0.9 µM, below Rice's calcium sensitivity), `Ta` peaks at about 0.5% of `Ta_max`: the model barely contracts. A tissue model sets two new parameters, the fibre stretch `lmbda` (1 at rest) and its rate `dLambda` (in 1/ms). Rice's `P` is renamed `P_rice`. The `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
+description = "ToR-ORd-dynCl and Rice 2008, coupled both ways as Margara et al. (2021) coupled Land 2017 to ToR-ORd. No paper couples these two models: the pairing is odezoo's (Zile and Trayanova coupled Rice 2008 to ten Tusscher 2006, with Rice refitted to human data). ToR-ORd's cytosolic calcium `cai` drives Rice's troponin, which replaces ToR-ORd's own troponin buffer, and the troponin flux `J_TRPN` (ToR-ORd's `trpnmax` times `bound_ca_rate`, the rate of bound troponin, as Rice et al.'s CellML writes it) enters ToR-ORd's calcium balance. Neither part is calibrated: Rice's parameters are the paper's rat ones at 22.5 °C, and its `Ta` is normalised (`Ta_max` = 1), not in kPa. At steady state at 1 Hz (`v2`), ToR-ORd's calcium transient peaks at about 0.97 µM, below Rice's calcium sensitivity, and `Ta` at about 1% of `Ta_max`: the model barely contracts. `v2`, the default, is `v1` with its initial values paced to steady state at 1 Hz; `v1` starts from its parts' own initial values and takes many beats to settle. A tissue model sets two new parameters, the fibre stretch `lmbda` (1 at rest) and its rate `dLambda` (in 1/ms). Rice's `P` is renamed `P_rice`. The `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
 categories = ["excitation_contraction_coupling"]
 keywords = ["active tension", "epicardial", "midmyocardial"]
 species = "human"
@@ -34,6 +34,27 @@ model = "rice_2008"
 version = "github-6e5a5aa"
 time_unit = "s"
 rename = { P = "P_rice" }
+
+[versions.splits.cai]
+description = "Calcium crosses to mechanics, and troponin's flux back to EP, with the rates of Rice's regulatory units without crossbridges (N_NoXB, P_NoXB), which stay with EP."
+inputs = ["cai"]
+outputs = ["Ta", "J_TRPN", "kn_pT", "kp_nT"]
+
+[versions.splits.trpn]
+description = "Bound troponin crosses to mechanics; back cross the fraction of strongly bound crossbridges and its rate, which Rice's bound troponin depends on, and the rates of the regulatory units without crossbridges."
+inputs = ["TRPNCaL", "TRPNCaH"]
+outputs = ["Ta", "FrSBXB", "dFrSBXB", "kn_pT", "kp_nT"]
+
+[[versions]]
+id = "v2"
+format = "ode"
+time_unit = "ms"
+sha256 = "9a681facfe860d0937679d948ccb11475e19d612ee6a29c8c592e10ea106d31d"
+license = "GPL-3.0-only"
+file = "v2.ode"
+derived_from = "v1"
+added = 2026-12-08
+notes = "v1 with steady-state initial values. tools/steady_state.py paced v1 at 1 Hz (period 1000 ms) from its own initial values, at fixed length (lmbda = 1, dLambda = 0), endocardial (celltype = 0) and with every other parameter at its default, until no state changed over a beat by more than 1e-7 of its value plus 1e-10, extrapolating along the slowest mode to save beats (ToR-ORd-dynCl's chloride and T-World's slowest states settle over thousands of beats). Only the initial values differ from v1; the file's header says how many beats it took. v1 starts from its parts' own initial values, which are not a steady state of the coupled model: its first 10 to 25 beats differ from beat to beat."
 
 [versions.splits.cai]
 description = "Calcium crosses to mechanics, and troponin's flux back to EP, with the rates of Rice's regulatory units without crossbridges (N_NoXB, P_NoXB), which stay with EP."

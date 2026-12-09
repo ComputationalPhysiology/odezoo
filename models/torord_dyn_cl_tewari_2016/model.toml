@@ -1,6 +1,6 @@
 id = "torord_dyn_cl_tewari_2016"
 name = "ToR-ORd-dynCl + Tewari 2016, coupled both ways"
-description = "ToR-ORd-dynCl and Tewari 2016, coupled both ways as Margara et al. (2021) coupled Land 2017 to ToR-ORd. No paper couples these two models: the pairing is odezoo's. ToR-ORd's cytosolic calcium `cai` drives Tewari's troponin, which replaces ToR-ORd's own troponin buffer, and the troponin flux `J_TRPN` (ToR-ORd's `trpnmax` times `bound_ca_rate`, the rate of bound troponin, including the change of filament overlap with stretch) enters ToR-ORd's calcium balance. Neither part is calibrated: Tewari's parameters are those of rat myocardium, coupled here to a human EP model. With ToR-ORd's calcium transient (peak `cai` about 0.7 µM, below Tewari's calcium sensitivity), `Ta` peaks at about 0.09 kPa: the model barely contracts. A tissue model sets two new parameters, the fibre stretch `lmbda` (1 at rest) and its rate `dLambda` (in 1/ms). `Ta` is the active tension in kPa. Tewari's `MgATP`, `MgADP`, `T`, `P` and `v` are renamed `MgATP_tewari`, `MgADP_tewari`, `T_tewari`, `P_tewari` and `v_tewari`. The `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
+description = "ToR-ORd-dynCl and Tewari 2016, coupled both ways as Margara et al. (2021) coupled Land 2017 to ToR-ORd. No paper couples these two models: the pairing is odezoo's. ToR-ORd's cytosolic calcium `cai` drives Tewari's troponin, which replaces ToR-ORd's own troponin buffer, and the troponin flux `J_TRPN` (ToR-ORd's `trpnmax` times `bound_ca_rate`, the rate of bound troponin, including the change of filament overlap with stretch) enters ToR-ORd's calcium balance. Neither part is calibrated: Tewari's parameters are those of rat myocardium, coupled here to a human EP model. At steady state at 1 Hz (`v2`), ToR-ORd's calcium transient peaks at about 0.76 µM, below Tewari's calcium sensitivity, and `Ta` at about 0.11 kPa: the model barely contracts. `v2`, the default, is `v1` with its initial values paced to steady state at 1 Hz; `v1` starts from its parts' own initial values and takes many beats to settle. A tissue model sets two new parameters, the fibre stretch `lmbda` (1 at rest) and its rate `dLambda` (in 1/ms). `Ta` is the active tension in kPa. Tewari's `MgATP`, `MgADP`, `T`, `P` and `v` are renamed `MgATP_tewari`, `MgADP_tewari`, `T_tewari`, `P_tewari` and `v_tewari`. The `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
 categories = ["excitation_contraction_coupling"]
 keywords = ["active tension", "epicardial", "midmyocardial"]
 species = "human"
@@ -34,6 +34,27 @@ model = "tewari_2016"
 version = "github-6e5a5aa"
 time_unit = "s"
 rename = { MgADP = "MgADP_tewari", MgATP = "MgATP_tewari", T = "T_tewari", P = "P_tewari", v = "v_tewari" }
+
+[versions.splits.cai]
+description = "Calcium crosses to mechanics, and troponin's flux back to EP."
+inputs = ["cai"]
+outputs = ["Ta", "J_TRPN"]
+
+[versions.splits.trpn]
+description = "Bound troponin crosses to mechanics, and the crossbridge force back to troponin."
+inputs = ["CaL", "CaH"]
+outputs = ["Ta", "F_XB"]
+
+[[versions]]
+id = "v2"
+format = "ode"
+time_unit = "ms"
+sha256 = "c790721fda646ea352708adb473e1355ce687c1c997ab367edc09f10d743756a"
+license = "GPL-3.0-only"
+file = "v2.ode"
+derived_from = "v1"
+added = 2026-12-08
+notes = "v1 with steady-state initial values. tools/steady_state.py paced v1 at 1 Hz (period 1000 ms) from its own initial values, at fixed length (lmbda = 1, dLambda = 0), endocardial (celltype = 0) and with every other parameter at its default, until no state changed over a beat by more than 1e-7 of its value plus 1e-10, extrapolating along the slowest mode to save beats (ToR-ORd-dynCl's chloride and T-World's slowest states settle over thousands of beats). Only the initial values differ from v1; the file's header says how many beats it took. v1 starts from its parts' own initial values, which are not a steady state of the coupled model: its first 10 to 25 beats differ from beat to beat."
 
 [versions.splits.cai]
 description = "Calcium crosses to mechanics, and troponin's flux back to EP."

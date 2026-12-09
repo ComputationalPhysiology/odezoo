@@ -104,7 +104,7 @@ def test_contraction_compositions_name_their_parts_and_splits():
     }
     for ep_id, (ep, licence) in eps.items():
         for con_id, (con, splits) in contraction.items():
-            (version,) = models[f"{ep_id}_{con_id}"].versions
+            version, paced = models[f"{ep_id}_{con_id}"].versions
             composition = version.composition
             assert composition is not None
             parts = [(p.name, p.model, p.version, p.time_unit) for p in composition.parts]
@@ -112,6 +112,11 @@ def test_contraction_compositions_name_their_parts_and_splits():
             assert list(version.splits) == splits
             assert version.splits["cai"].inputs == ("cai",)
             assert version.license == licence
+            # v2 is v1 with its initial values at steady state (tools/steady_state.py)
+            assert (paced.id, paced.derived_from, paced.composition) == ("v2", "v1", None)
+            assert (paced.time_unit, paced.license) == ("ms", licence)
+            assert paced.splits == version.splits
+            assert models[f"{ep_id}_{con_id}"].default_version in (None, "v2")
 
 
 def test_species_are_plain_names():
