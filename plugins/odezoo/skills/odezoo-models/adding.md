@@ -61,7 +61,8 @@ odezoo --registry . registry add version ID FILE --derived-from V --notes "what 
 ```
 
 It gets the next id (`v1`, `v2`, ...) and takes the licence of `--derived-from` unless `--license`
-is given.
+is given. For an `.ode` file, give its unit of time with `--time-unit ms` (or `s`): gotranx keeps
+none in the file, and odezoo takes an `.ode` file without one to be in seconds.
 
 ## A composed model
 

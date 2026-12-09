@@ -1,0 +1,22 @@
+# How ep (T-World without its contraction model, tworld_no_contraction) and tewari
+# (Tewari 2016) are coupled, both ways, as T-World couples its own contraction model:
+# Tewari's troponin drives T-World's low-affinity troponin buffer.
+# In a block for part X, bare names are X's; another part's are written part.name.
+
+parameters("tewari",
+lmbda = 1.0,
+dLambda = ScalarParam(0.0, unit="1/ms")
+)
+
+expressions("tewari")
+replace Ca = 1000.0*ep.cai
+replace SL = lmbda*SL0
+replace dSL = 1000.0*dLambda*SL0
+# The rate of bound troponin, bound_ca = (1 - OV_thin)*CaL + OV_thin*CaH, in 1/ms: the state
+# derivatives are in the composition's time unit, dSL is in um/s.
+dL_ov_dSL = Conditional(Lt(SL, L_thick), 0.5, 0.0) + Conditional(Gt(L_thin - SL/2.0, L_bare/2.0), 0.5, 0.0)
+dOV_thin_dSL = Conditional(Gt(L_ov, 0.0), dL_ov_dSL/L_thin, 0.0)
+bound_ca_rate = (1.0 - OV_thin)*dCaL_dt + OV_thin*dCaH_dt + 0.001*dSL*dOV_thin_dSL*(CaH - CaL)
+
+expressions("ep")
+replace d_contraction_Ca_TRPN = tewari.bound_ca_rate

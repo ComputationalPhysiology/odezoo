@@ -1,0 +1,67 @@
+id = "torord_dyn_cl_musgrave_2025"
+name = "ToR-ORd-dynCl + Musgrave 2025, coupled both ways"
+description = "ToR-ORd-dynCl and Musgrave 2025, coupled both ways as Margara et al. (2021) coupled Land 2017 to ToR-ORd. No paper couples these two models: the pairing is odezoo's. ToR-ORd's cytosolic calcium `cai` drives Musgrave's troponin, which replaces ToR-ORd's own troponin buffer, and the troponin flux `J_TRPN` (ToR-ORd's `trpnmax` times `bound_ca_rate`, the rate of bound troponin) enters ToR-ORd's calcium balance. Neither part is calibrated: Musgrave's parameters are those fitted to human atrial trabeculae (non-diabetic, 37 °C), coupled here to a ventricular EP model. At steady state at 1 Hz (`v2`), `cai` peaks at about 0.28 µM and `Ta` at about 2.4 kPa; on the first beats of `v1`, `Ta` is about four times that. `v2`, the default, is `v1` with its initial values paced to steady state at 1 Hz; `v1` starts from its parts' own initial values and takes many beats to settle. A tissue model sets two new parameters, the fibre stretch `lmbda` (1 at rest) and its rate `dLambda` (in 1/ms). `Ta` is the active tension in kPa. Musgrave's `MgATP`, `MgADP` and `T` are renamed `MgATP_musgrave`, `MgADP_musgrave` and `T_musgrave`. The `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
+categories = ["excitation_contraction_coupling"]
+keywords = ["active tension", "epicardial", "midmyocardial"]
+species = "human"
+cell_type = "ventricular myocyte, endocardial"
+reviewed = false
+
+[[versions]]
+id = "v1"
+format = "ode"
+sha256 = "79c916958308ae51d31b84f6ee35cfa419bc0c07ca459777c5fd43985f6048fc"
+license = "GPL-3.0-only"
+file = "v1.ode"
+added = 2026-12-08
+
+[versions.composition]
+time_unit = "ms"
+glue = "v1.glue.ode"
+glue_sha256 = "f149bccdded7e751f31a3f6c38de4461b3c32d116efdaad4f1583f95b96b8527"
+gotranx = "2.11.0"
+myokit = "1.41.0"
+
+[[versions.composition.parts]]
+name = "ep"
+model = "torord_dyn_cl"
+version = "github-11e463d"
+time_unit = "ms"
+
+[[versions.composition.parts]]
+name = "musgrave"
+model = "musgrave_2025"
+version = "github-6e5a5aa"
+time_unit = "s"
+rename = { MgADP = "MgADP_musgrave", MgATP = "MgATP_musgrave", T = "T_musgrave" }
+
+[versions.splits.cai]
+description = "Calcium crosses to mechanics, and troponin's flux back to EP."
+inputs = ["cai"]
+outputs = ["Ta", "J_TRPN"]
+
+[versions.splits.catn]
+description = "Bound troponin crosses to mechanics; nothing crosses back."
+inputs = ["CaTn"]
+outputs = ["Ta"]
+
+[[versions]]
+id = "v2"
+format = "ode"
+time_unit = "ms"
+sha256 = "34db920f276e5bd8ab27663e8609bc3bf32dd355101704d2f6413244735ce75e"
+license = "GPL-3.0-only"
+file = "v2.ode"
+derived_from = "v1"
+added = 2026-12-08
+notes = "v1 with steady-state initial values. tools/steady_state.py paced v1 at 1 Hz (period 1000 ms) from its own initial values, at fixed length (lmbda = 1, dLambda = 0), endocardial (celltype = 0) and with every other parameter at its default, until no state changed over a beat by more than 1e-7 of its value plus 1e-10, extrapolating along the slowest mode to save beats (ToR-ORd-dynCl's chloride and T-World's slowest states settle over thousands of beats). Only the initial values differ from v1; the file's header says how many beats it took. v1 starts from its parts' own initial values, which are not a steady state of the coupled model: its first 10 to 25 beats differ from beat to beat."
+
+[versions.splits.cai]
+description = "Calcium crosses to mechanics, and troponin's flux back to EP."
+inputs = ["cai"]
+outputs = ["Ta", "J_TRPN"]
+
+[versions.splits.catn]
+description = "Bound troponin crosses to mechanics; nothing crosses back."
+inputs = ["CaTn"]
+outputs = ["Ta"]

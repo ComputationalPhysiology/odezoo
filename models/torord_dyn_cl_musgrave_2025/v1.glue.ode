@@ -1,0 +1,20 @@
+# How ep (ToR-ORd-dynCl) and musgrave (Musgrave 2025) are coupled, both ways, as Margara et al.
+# (2021) coupled Land 2017 to ToR-ORd: Musgrave's troponin replaces ToR-ORd's troponin buffer.
+# In a block for part X, bare names are X's; another part's are written part.name.
+
+parameters("musgrave",
+lmbda = 1.0,
+dLambda = ScalarParam(0.0, unit="1/ms")
+)
+
+expressions("musgrave")
+replace Ca = 1000.0*ep.cai
+replace SL = lmbda*SL0
+replace dSL = 1000.0*dLambda*SL0
+# The rate of bound troponin, in 1/ms (state derivatives are in the composition's time unit)
+bound_ca_rate = dCaTn_dt
+J_TRPN = ep.trpnmax*bound_ca_rate
+
+expressions("ep")
+replace Bcai = 1.0/(1.0 + cmdnmax*kmcmdn/(cai + kmcmdn)**2)
+dcai_dt += -Bcai*musgrave.J_TRPN

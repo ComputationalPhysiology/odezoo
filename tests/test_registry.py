@@ -40,13 +40,13 @@ def test_missing_models_folder(tmp_path):
 
 def test_build_and_from_json_round_trip(checkout):
     data = build(checkout, commit="a" * 40, built=date(2026, 11, 1))
-    assert (data["schema"], data["commit"], data["built"]) == (2, "a" * 40, "2026-11-01")
+    assert (data["schema"], data["commit"], data["built"]) == (3, "a" * 40, "2026-11-01")
     reg = from_json(json.loads(json.dumps(data)))
     assert reg.models == load_checkout(checkout).models
     assert reg.root is None and reg.mirror_base == MIRROR_BASE
 
 
-def test_registry_reads_schema_1_and_refuses_newer():
+def test_registry_reads_older_schemas_and_refuses_newer():
     def doc(schema, model):
         return {"schema": schema, "commit": None, "built": "2026-12-01", "models": [model]}
 
@@ -56,8 +56,9 @@ def test_registry_reads_schema_1_and_refuses_newer():
     assert from_json(doc(1, model_to_dict(make_model()))).models == {
         "beeler_reuter_1977": make_model()
     }
+    assert from_json(doc(3, composed)).models["torord_dyn_cl_land_2017"] == make_composition()
     with pytest.raises(RegistryError, match="install a matching version of odezoo"):
-        from_json(doc(3, composed))
+        from_json(doc(4, composed))
 
 
 def test_load_precedence(checkout, tmp_path, monkeypatch):

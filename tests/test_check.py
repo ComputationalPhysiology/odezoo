@@ -273,6 +273,32 @@ def test_composition_part_not_kept(tmp_path, monkeypatch):
     ) in errors_of(root)
 
 
+def _record_time_unit(root, model_id, time_unit):
+    """Record `time_unit` on the version `v1` of `model_id` in the checkout at `root`"""
+    from odezoo.maintain.toml import dump_model
+    from odezoo.registry import read_model
+
+    folder = root / "models" / model_id
+    model = read_model(folder)
+    version = replace(model.versions[0], time_unit=time_unit)
+    (folder / "model.toml").write_text(dump_model(replace(model, versions=(version,))))
+
+
+def test_composition_part_in_another_time_unit(tmp_path, monkeypatch):
+    root = composed_checkout(tmp_path, monkeypatch)
+    _record_time_unit(root, "con_1", "ms")
+    assert errors_of(root) == [
+        f"models/{CID}/model.toml: version v1's part con is in s, but con_1 v1 is in ms"
+    ]
+
+
+def test_composition_part_in_its_recorded_time_unit(tmp_path, monkeypatch):
+    root = composed_checkout(tmp_path, monkeypatch)
+    _record_time_unit(root, "con_1", "s")
+    _record_time_unit(root, "ep_1", "ms")
+    assert errors_of(root) == []
+
+
 def test_composition_licence_is_none_of_its_parts(tmp_path, monkeypatch):
     root = composed_checkout(tmp_path, monkeypatch, licence="GPL-3.0-only")
     (root / "LICENSES/GPL-3.0-only.txt").write_text("gpl")

@@ -108,7 +108,8 @@ calcium and the active tension. The category that selects this is
 
 ## Papers
 
-`[paper]` is required for every model, except one whose every version has a `composition`. When
+`[paper]` is required for every model, except one whose every version has a `composition` or is
+derived from one (such as the composition with its initial values at steady state). When
 the glue takes its coupling from a paper, that paper is the model's `[paper]`, and the
 description says what the glue follows and what it does not. Otherwise the page says that the
 model is composed and links the parts, whose pages cite theirs. Either way the composition is

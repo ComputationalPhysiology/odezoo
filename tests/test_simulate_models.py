@@ -5,6 +5,7 @@ import json
 import math
 import sys
 import time
+from dataclasses import replace
 from datetime import date
 
 import helpers
@@ -19,7 +20,8 @@ pytest.importorskip("crossbridge", reason="the calcium transients come from cros
 import numpy as np  # noqa: E402
 
 from odezoo.maintain.compose import add_composition, read_recipe  # noqa: E402
-from odezoo.registry import build, load_checkout  # noqa: E402
+from odezoo.maintain.toml import dump_model  # noqa: E402
+from odezoo.registry import build, load_checkout, read_model  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
     "simulate_models", REPO / "tools" / "simulate_models.py"
@@ -276,6 +278,18 @@ def test_jobs_take_the_time_unit_of_a_composition(tmp_path):
     assert found["ep_1"].time_unit is None and found["con_1"].time_unit is None
 
 
+def test_jobs_take_the_time_unit_a_version_records(tmp_path):
+    # tworld_no_contraction is a plain .ode file in ms; read as seconds, it never repolarised.
+    root = _composed_checkout(tmp_path)
+    folder = root / "models" / "ep_1"
+    model = read_model(folder)
+    version = replace(model.versions[0], time_unit="ms")
+    (folder / "model.toml").write_text(dump_model(replace(model, versions=(version,))))
+    found = {j.id: j for j in sim.jobs(load_checkout(root), root / "models")}
+    assert found["ep_1"].time_unit == "ms"
+    assert found["con_1"].time_unit is None
+
+
 def test_composition_simulates(tmp_path):
     root = _composed_checkout(tmp_path)
     found = {j.id: j for j in sim.jobs(load_checkout(root), root / "models")}
@@ -284,3 +298,86 @@ def test_composition_simulates(tmp_path):
     outcome = sim.run_one(found["ep_1_con_1"], out)
     assert outcome.status == "ok", outcome.error
     assert (out / "ep_1_con_1.png").exists()
+
+
+def _main_checkout(tmp_path):
+    """A checkout of one model whose file fails to load, and its registry.json"""
+    root = helpers.write_checkout(tmp_path / "checkout", [(helpers.make_model(), {
+        "pmr-cb090c9.cellml": helpers.CELLML_BYTES})])  # fmt: skip
+    registry_json = tmp_path / "registry.json"
+    data = build(root, commit=None, built=date(2026, 11, 27))
+    registry_json.write_text(json.dumps(data), encoding="utf-8")
+    return root, registry_json
+
+
+def test_main_reuses_a_cached_outcome(tmp_path, monkeypatch):
+    root, registry_json = _main_checkout(tmp_path)
+    cache = tmp_path / "cache"
+    argv = [str(registry_json), str(root / "models"), str(tmp_path / "out"), "--workers", "1",
+            "--cache-dir", str(cache)]  # fmt: skip
+    assert sim.main(argv) == 0
+    first = json.loads((tmp_path / "out" / "status.json").read_text(encoding="utf-8"))
+
+    ran = []
+    real_run_all = sim.run_all
+
+    def run_all(jobs, *args, **kwargs):
+        ran.extend(j.id for j in jobs)
+        return real_run_all(jobs, *args, **kwargs)
+
+    monkeypatch.setattr(sim, "run_all", run_all)
+    argv[2] = str(tmp_path / "again")
+    assert sim.main(argv) == 0
+    assert ran == []
+    again = json.loads((tmp_path / "again" / "status.json").read_text(encoding="utf-8"))
+    assert again == first
+
+    # A changed file is a new key, so the model runs again
+    (root / "models" / "beeler_reuter_1977" / "pmr-cb090c9.cellml").write_bytes(b"<other/>")
+    argv[2] = str(tmp_path / "changed")
+    assert sim.main(argv) == 0
+    assert ran == ["beeler_reuter_1977"]
+
+
+def _outcome(model_id, status="ok", error=None, figure=None):
+    return sim.Outcome(model_id, "v1", status, None, error, 1.5, figure)
+
+
+def test_the_cache_keeps_the_outcome_and_its_figure(tmp_path):
+    cache, out, again = tmp_path / "cache", tmp_path / "out", tmp_path / "again"
+    out.mkdir()
+    again.mkdir()
+    (out / "decay.png").write_bytes(b"png")
+    key = sim.cache_key(job(tmp_path, "decay"), timeout=300)
+    sim.store(cache, key, _outcome("decay", figure="decay.png"), out)
+    assert sim.cached(cache, key, again) == _outcome("decay", figure="decay.png")
+    assert (again / "decay.png").read_bytes() == b"png"
+    assert sim.cached(cache, "0" * 64, again) is None
+
+
+def test_cache_key_follows_the_file_the_job_and_the_timeout(tmp_path):
+    decay = job(tmp_path, "decay")
+    key = sim.cache_key(decay, timeout=300)
+    assert key == sim.cache_key(decay, timeout=300)
+    assert key != sim.cache_key(decay, timeout=60)
+    assert key != sim.cache_key(replace(decay, time_unit="ms"), timeout=300)
+    assert key != sim.cache_key(replace(decay, path=DATA / "broken.ode"), timeout=300)
+    assert sim.cache_key(replace(decay, path=None), timeout=300)
+
+
+def test_a_stop_at_the_deadline_is_not_cached(tmp_path):
+    cache = tmp_path / "cache"
+    error = "the run stopped at its deadline of 2 s"
+    sim.store(cache, "a" * 64, _outcome("decay", "timeout", error), tmp_path)
+    assert sim.cached(cache, "a" * 64, tmp_path) is None
+    sim.store(cache, "b" * 64, _outcome("decay", "timeout", "stopped after 300 s"), tmp_path)
+    assert sim.cached(cache, "b" * 64, tmp_path).status == "timeout"
+
+
+def test_prune_keeps_only_the_keys_in_use(tmp_path):
+    cache = tmp_path / "cache"
+    (tmp_path / "decay.png").write_bytes(b"png")
+    sim.store(cache, "a" * 64, _outcome("decay", figure="decay.png"), tmp_path)
+    sim.store(cache, "b" * 64, _outcome("decay"), tmp_path)
+    sim.prune(cache, {"b" * 64})
+    assert sorted(p.name for p in cache.iterdir()) == ["b" * 64 + ".json"]

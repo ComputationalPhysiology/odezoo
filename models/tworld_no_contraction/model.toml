@@ -1,0 +1,25 @@
+id = "tworld_no_contraction"
+name = "T-World (Tomek et al. 2025) without its contraction model, endocardial"
+description = "`tworld` version `v1` converted to `.ode` without its contraction component (Land 2017, with PKA's effects on it), so that another contraction model can be composed with T-World (`tworld_rice_2008`, `tworld_tewari_2016`, `tworld_musgrave_2025`). It does not contract: `d_contraction_Ca_TRPN`, the rate of troponin's bound fraction that drives the low-affinity troponin buffer `buffers_TnClow`, is a parameter of `intracellular_ions`, 0 by default, so alone this model has no troponin buffering of its own; a composition replaces it. For the whole T-World, take `tworld`. The file's `celltype` parameter selects the cell type: 0 (the default) endocardial, 1 epicardial, 2 midmyocardial."
+categories = ["electrophysiology"]
+keywords = ["epicardial", "midmyocardial"]
+species = "human"
+cell_type = "ventricular myocyte, endocardial"
+reviewed = false
+
+[paper]
+title = "T-World: a highly general computational model of a human ventricular myocyte"
+authors = ["Tomek J", "Zhou X", "Martinez-Navarro H", "Holmes M", "Bury T", "Arantes Berg L", "Tomkova M", "Jo E", "Nagy N", "Bertrand A", "Bueno-Orovio A", "Colman MA", "Rodriguez B", "Bers DM", "Heijman J"]
+journal = "bioRxiv"
+year = 2025
+doi = "10.1101/2025.03.24.645031"
+
+[[versions]]
+id = "v1"
+format = "ode"
+time_unit = "ms"
+sha256 = "2df9693ac2d4b3afe4d086768e2e1ab29c48976956c9161d018d6e6c0fd9a94b"
+license = "MIT"
+file = "v1.ode"
+added = 2026-12-08
+notes = "Made from tworld v1 (sha256 214bc2ca1f5a7be72e1066848736fa0f39958deb2f1ab5bd3f1a13d1034c57ba): converted with myokit's CellML importer and gotranx's myokit_to_gotran, then the contraction component's states, parameters and expressions removed and d_contraction_Ca_TRPN made a parameter, 0. The file's header says what was removed. tests/test_contraction_compositions.py checks that, composed with land_2017 as T-World couples its own contraction, it is tworld v1."

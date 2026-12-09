@@ -118,6 +118,14 @@ def test_info_shows_how_a_model_was_composed(tmp_path, capsys):
     assert "Paper" not in out
 
 
+def test_info_shows_a_versions_time_unit(tmp_path, capsys):
+    data = composition_dict()
+    del data["paper"]
+    root = write_checkout(tmp_path, [(parse_model(data, where="t"), {})])
+    out = run(capsys, "--registry", str(root), "info", "torord_dyn_cl_land_2017")[1]
+    assert "ode (ms)" in out
+
+
 def test_list_and_search_take_a_model_without_a_paper(tmp_path, capsys):
     data = composition_dict()
     del data["paper"]

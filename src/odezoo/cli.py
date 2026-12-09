@@ -22,7 +22,7 @@ from .cache import Cache, cache_dir
 from .errors import OdezooError, RegistryError
 from .registry import ENV_VAR as REGISTRY_ENV_VAR
 from .registry import build, resolve_commit
-from .schema import CATEGORIES, FORMATS, model_to_dict
+from .schema import CATEGORIES, FORMATS, TIME_UNITS, model_to_dict
 from .search import VALUE_FIELDS
 
 if TYPE_CHECKING:
@@ -394,8 +394,10 @@ def _registry_add_version(args: argparse.Namespace) -> int:
         derived_from=args.derived_from,
         license=args.license,
         notes=args.notes,
+        time_unit=args.time_unit,
     )
-    print(f"Added {args.id} {version.id} ({version.format})")
+    unit = f", in {version.time_unit}" if version.time_unit else ""
+    print(f"Added {args.id} {version.id} ({version.format}{unit})")
     return 0
 
 
@@ -664,6 +666,11 @@ def build_parser() -> argparse.ArgumentParser:
     version.add_argument("--derived-from", required=True, metavar="V", help="the version it edits")
     version.add_argument("--license", metavar="SPDX", help="default: that of --derived-from")
     version.add_argument("--notes", metavar="TEXT", help="what was changed, and why")
+    version.add_argument(
+        "--time-unit",
+        choices=list(TIME_UNITS),
+        help="the unit of time of an .ode file, if known; default: that of --derived-from",
+    )
     url = _command(add, "url", "add a file from GitHub, Zenodo, PMR or any URL", _registry_add_url)
     url.add_argument(
         "url", metavar="URL", help="the file; GitHub and PMR URLs are pinned to a commit"

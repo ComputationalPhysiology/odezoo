@@ -82,7 +82,7 @@ SOURCE_FIELDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "url": (("url",), ()),
 }
 
-# The time units a composition and its parts may be in.
+# The time units an `.ode` version, a composition and its parts may be in.
 TIME_UNITS: tuple[str, ...] = ("ms", "s")
 # The names of a composition's parts, and of the names a part renames.
 IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -95,6 +95,7 @@ PAPER_FIELDS = ("title", "authors", "journal", "year", "doi", "pubmed")
 VERSION_FIELDS = (
     "id",
     "format",
+    "time_unit",
     "sha256",
     "license",
     "file",
@@ -334,6 +335,9 @@ class Version:
         How the file was made from other models, if it was
     splits : Mapping[str, Split]
         Ways to split the file for a tissue model, by name; may be corrected after release
+    time_unit : str | None
+        The unit of time of an `.ode` file that is not a composition, `ms` or `s`, if recorded:
+        gotranx does not keep one in the file. A composition records its own.
     """
 
     id: str
@@ -347,6 +351,14 @@ class Version:
     notes: str | None = None
     composition: Composition | None = None
     splits: Mapping[str, Split] = field(default_factory=dict, hash=False)
+    time_unit: str | None = None
+
+    @property
+    def known_time_unit(self) -> str | None:
+        """The unit of time of the file, `ms` or `s`: the version's, or its composition's"""
+        if self.composition is not None:
+            return self.composition.time_unit
+        return self.time_unit
 
     @property
     def ext(self) -> str:
@@ -369,7 +381,8 @@ class Model:
     reviewed : bool
         True once a maintainer has run the model and compared it with the paper
     paper : Paper | None
-        The paper that describes the model; None for a model whose versions are all compositions
+        The paper that describes the model; None for a model whose versions are all compositions,
+        or derived from one
     versions : tuple[Version, ...]
         Every version, oldest first
     family : str | None
@@ -1033,7 +1046,8 @@ def _version(f: _Fields) -> Version:
     ------
     RegistryError
         At the first broken rule, such as a malformed id or sha256, a `file` not named after the
-        id, neither a file nor a source, or a copy kept under a licence that does not allow one
+        id, neither a file nor a source, a copy kept under a licence that does not allow one, or a
+        `time_unit` that is not `ms` or `s`, or is on a CellML file or a composition
     """
     f.only(VERSION_FIELDS)
     id = f.required_string("id")
@@ -1042,6 +1056,11 @@ def _version(f: _Fields) -> Version:
     format = f.required_string("format")
     if format not in FORMATS:
         raise f.error("format", f"must be one of {', '.join(FORMATS)}, not {format!r}")
+    time_unit = f.string("time_unit")
+    if time_unit is not None and time_unit not in TIME_UNITS:
+        raise f.error("time_unit", f"must be {' or '.join(TIME_UNITS)}, not {time_unit!r}")
+    if time_unit is not None and format != "ode":
+        raise f.error("time_unit", "is for .ode versions: a CellML file names its own unit")
     sha256 = f.required_string("sha256")
     if not SHA256.fullmatch(sha256):
         raise f.error("sha256", "must be 64 lowercase hex characters")
@@ -1071,6 +1090,8 @@ def _version(f: _Fields) -> Version:
         if source is not None:
             raise f.error("composition", "has no source: odezoo made the file")
         composition = _composition(composition_fields)
+        if time_unit is not None:
+            raise f.error("time_unit", "goes in composition.time_unit for a composition")
         if composition.glue != f"{id}.glue.ode":
             raise composition_fields.error("glue", f"must be {id}.glue.ode, the version id")
     splits = parse_splits(f.data.get("splits"), where=f.where, prefix=f.name("splits"))
@@ -1096,6 +1117,7 @@ def _version(f: _Fields) -> Version:
         notes=f.string("notes"),
         composition=composition,
         splits=splits,
+        time_unit=time_unit,
     )
 
 
@@ -1156,8 +1178,16 @@ def parse_model(data: Mapping[str, Any], *, where: str) -> Model:
         raise f.error("versions", "needs at least one version")
     versions = tuple(_version(t) for t in version_tables)
     composed = [v for v in versions if v.composition is not None]
-    if paper is None and len(composed) < len(versions):
-        raise f.error("paper", "is required, unless every version is a composition")
+    # Our own work: the compositions, and the versions derived from them, such as one with its
+    # initial values at steady state. Versions are in the order they were added.
+    ours = {v.id for v in composed}
+    for v in versions:
+        if v.derived_from in ours:
+            ours.add(v.id)
+    if paper is None and len(ours) < len(versions):
+        raise f.error(
+            "paper", "is required, unless every version is a composition or derived from one"
+        )
     description = f.string("description")
     if composed and description is None:
         raise f.error("description", "is required for a composed model")
@@ -1331,6 +1361,7 @@ def version_to_dict(version: Version) -> dict[str, Any]:
         {
             "id": version.id,
             "format": version.format,
+            "time_unit": version.time_unit,
             "sha256": version.sha256,
             "license": version.license,
             "file": version.file,

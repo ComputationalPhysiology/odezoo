@@ -40,6 +40,7 @@ def add_version(
     derived_from: str,
     license: str | None = None,
     notes: str | None = None,
+    time_unit: str | None = None,
     today: date | None = None,
 ) -> Version:
     """Copy `file` into the model's folder as version v<N> and record it in model.toml
@@ -60,6 +61,9 @@ def add_version(
         The SPDX id of the new version's licence, by default that of `derived_from`
     notes : str, optional
         What was changed, and why
+    time_unit : str, optional
+        The unit of time of an `.ode` file, `ms` or `s`, by default that of `derived_from` if
+        it records one (a composition's included), else not recorded
     today : date, optional
         The day to record as `added`, by default today
 
@@ -74,7 +78,8 @@ def add_version(
         If the checkout has no model `model_id`
     RegistryError
         If `file` is not `.cellml` or `.ode`, there is no version `derived_from`, the copy's
-        name is taken, or the model does not read back with the new version
+        name is taken, or the model does not read back with the new version (as with a
+        `time_unit` for a `.cellml` file)
     """
     root, file = Path(root), Path(file)
     formats = {ext: format for format, ext in FORMATS.items()}
@@ -91,6 +96,8 @@ def add_version(
         )
     parent = model.version(derived_from)
     data = file.read_bytes()
+    if time_unit is None and format == "ode":
+        time_unit = parent.known_time_unit
     vid = next_version_id(model)
     version = Version(
         id=vid,
@@ -101,6 +108,7 @@ def add_version(
         file=f"{vid}{FORMATS[format]}",
         derived_from=derived_from,
         notes=notes,
+        time_unit=time_unit,
     )
 
     folder = root / "models" / model.id
