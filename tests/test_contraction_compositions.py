@@ -12,6 +12,7 @@ CI runs this file in the docs job, where gotranx, scipy and myokit are installed
 the step.
 """
 
+from functools import cache
 from typing import Any
 
 import pytest
@@ -65,6 +66,9 @@ class Model:
         self.ns = namespace
         self.y0 = np.asarray(namespace["init_state_values"](), dtype=float)
         self.p0 = np.asarray(namespace["init_parameter_values"](), dtype=float)
+        # Read-only, since the tests share one Model: none may change another's values
+        self.y0.flags.writeable = False
+        self.p0.flags.writeable = False
         # In the order of the state vector, which is not that of `ode.states`
         self.states = sorted((s.name for s in ode.states), key=namespace["state_index"])
 
@@ -182,8 +186,30 @@ class Model:
         )
 
 
+@cache
+def kept(model_id: str, version: str) -> Model:
+    """Return a kept `.ode` file of a composed model, as code, loaded once per test run
+
+    Loading a composed model and generating its code takes most of each test's time; the tests
+    only read a `Model`, so they share one.
+
+    Parameters
+    ----------
+    model_id : str
+        The model's id
+    version : str
+        The version's id, `v1` or `v2`, both in ms
+
+    Returns
+    -------
+    Model
+        The version, as code
+    """
+    return Model(gotranx.load_ode(MODELS / model_id / f"{version}.ode"))
+
+
 def composed(model_id: str) -> Model:
-    """Return the kept file of a composed model, as code
+    """Return the composed file of a composed model, as code
 
     Parameters
     ----------
@@ -195,7 +221,7 @@ def composed(model_id: str) -> Model:
     Model
         Its `v1`, which is in ms
     """
-    return Model(gotranx.load_ode(MODELS / model_id / "v1.ode"))
+    return kept(model_id, "v1")
 
 
 def mid_twitch(model: Model, p: np.ndarray) -> np.ndarray:
@@ -348,14 +374,13 @@ def test_v2_is_v1_with_other_initial_values(model_id: str) -> None:
     v2 = (MODELS / model_id / "v2.ode").read_bytes().decode("utf-8")
     header, body = v2.split("\n\n", 1)
     assert header.startswith("# Initial values: the state at the start of a beat after ")
-    ode = gotranx.load_ode(MODELS / model_id / "v2.ode")
-    values = {s.name: float(s.value) for s in ode.states}
+    values = {s.name: float(s.value) for s in kept(model_id, "v2").ode.states}
     assert _steady_state_tool().with_initial_values(v1, values) == body
 
 
 @pytest.mark.parametrize("model_id", COMPOSED)
 def test_v2_starts_at_steady_state(model_id: str) -> None:
     # v1 starts from its parts' initial values, and takes tens of beats to settle
-    model = Model(gotranx.load_ode(MODELS / model_id / "v2.ode"))
+    model = kept(model_id, "v2")
     end = model.run(model.y0, model.p0, 1000.0, rtol=1e-9).y[:, -1]
     assert np.max(np.abs(end - model.y0) / (np.abs(model.y0) + 1e-4)) < 1e-5

@@ -61,6 +61,18 @@ jobs:
             echo "the tests of the tools that need gotranx were skipped"; exit 1
           fi
 
+      # Each model's outcome and figure, under a key of everything the result depends on (its
+      # file, the tool, and the versions of gotranx and the rest), so that only the models whose
+      # key changed are simulated. The cache is saved under a new name every run and restored
+      # from the latest, and the tool drops the entries this run did not use. It is saved right
+      # after the simulations, so that a later step's failure does not lose them.
+      - name: Restore the simulations' cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/simulations-cache
+          key: simulations-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: simulations-
+
       # Every model's default version, simulated for its page. A model that fails is reported
       # on the site, not here: the tool exits 0 whatever the models do, and should the tool
       # itself break, the pages say that the simulation did not run, so neither fails the job.
@@ -71,7 +83,14 @@ jobs:
         timeout-minutes: 30
         run: >-
           python tools/simulate_models.py "${RUNNER_TEMP}/registry.json" models
-          docs/simulations --workers 4
+          docs/simulations --workers 4 --cache-dir "${RUNNER_TEMP}/simulations-cache"
+
+      - name: Save the simulations' cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/simulations-cache
+          key: simulations-${{ github.run_id }}-${{ github.run_attempt }}
 
       # One page per model: the table of contents takes them with a glob, so a missing page
       # would not be an error to MyST.

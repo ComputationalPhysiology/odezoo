@@ -10,16 +10,23 @@ contraction models from crossbridge have their calcium input set from the transi
 drives them with; the circulation model runs on its defaults. Each model runs in its own process
 under a time limit, and the outcome of every model goes to `status.json`, with a figure for each
 model that got far enough. A model that fails is recorded, never raised: the site reports it.
+
+With `--cache-dir`, each outcome and figure is kept under a key made of everything the result
+depends on: the file's bytes, the job, the time limit, this tool's source and the versions of the
+packages it simulates and plots with. A model whose key is cached is not simulated again.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import importlib.metadata
 import json
 import logging
 import multiprocessing
 import os
 import queue
+import shutil
 import sys
 import tempfile
 import time
@@ -29,6 +36,12 @@ from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
+
+#: The packages whose versions are part of a cache key: what loads, simulates and plots a model
+CACHE_PACKAGES = ("gotranx", "myokit", "scipy", "numpy", "matplotlib", "crossbridge")
+
+#: How the error of a model stopped at the run's deadline begins; such outcomes are not cached
+DEADLINE = "the run stopped at its deadline"
 
 #: The panel that plots the left ventricle's pressure against its volume
 PV_LOOP = "LV pressure–volume"
@@ -632,6 +645,7 @@ def run_all(
     worker: Callable[[Job, Path], Outcome] = run_one,
     deadline: float | None = None,
     status: Path | None = None,
+    done: dict[str, Outcome] | None = None,
 ) -> dict[str, Outcome]:
     """Run every job, each in its own process, at most `workers` at a time
 
@@ -653,11 +667,14 @@ def run_all(
     status : Path | None, optional
         A `status.json` to rewrite after every outcome, so that what has finished survives the
         run being stopped from outside, by default `None`
+    done : dict[str, Outcome] | None, optional
+        Outcomes known already, as from the cache, to return and write to `status` with the
+        others, by default `None`
 
     Returns
     -------
     dict[str, Outcome]
-        Every job's outcome, by model id
+        Every job's outcome, and those in `done`, by model id
     """
     # The children import this module by name, wherever it was loaded from.
     here = str(Path(__file__).resolve().parent)
@@ -667,7 +684,7 @@ def run_all(
     results = context.Queue()
     pending = list(jobs)
     running: dict[str, tuple[Any, Job, float]] = {}
-    outcomes: dict[str, Outcome] = {}
+    outcomes: dict[str, Outcome] = dict(done or {})
     begun = time.monotonic()
 
     def drain(wait: float) -> None:
@@ -685,7 +702,7 @@ def run_all(
 
     while pending or running:
         if deadline is not None and time.monotonic() - begun > deadline:
-            error = f"the run stopped at its deadline of {deadline:g} s"
+            error = f"{DEADLINE} of {deadline:g} s"
             for model_id, (process, job, started) in running.items():
                 _stop(process)
                 outcomes.setdefault(model_id, failed(job, "timeout", error, started))
@@ -740,6 +757,113 @@ def write_status(outcomes: dict[str, Outcome], path: Path) -> None:
     os.replace(partial, path)
 
 
+def cache_key(job: Job, timeout: float) -> str:
+    """Make the key of a job's outcome in the cache
+
+    Parameters
+    ----------
+    job : Job
+        The model
+    timeout : float
+        Seconds the model may take, which decides whether it times out
+
+    Returns
+    -------
+    str
+        A sha256, in hex, of the file's bytes, the job, the time limit, this tool's source and
+        the versions of `CACHE_PACKAGES`
+    """
+    digest = hashlib.sha256()
+
+    def add(value: bytes | str) -> None:
+        data = value.encode("utf-8") if isinstance(value, str) else value
+        digest.update(len(data).to_bytes(8, "big") + data)
+
+    path = job.path if job.path is not None and job.path.is_file() else None
+    add(b"" if path is None else hashlib.sha256(path.read_bytes()).digest())
+    add(json.dumps([job.id, job.version, path is None, job.category, job.title, job.time_unit]))
+    add(repr(timeout))
+    add(Path(__file__).read_bytes())
+    for package in CACHE_PACKAGES:
+        try:
+            add(f"{package} {importlib.metadata.version(package)}")
+        except importlib.metadata.PackageNotFoundError:
+            add(f"{package} missing")
+    return digest.hexdigest()
+
+
+def cached(cache_dir: Path, key: str, out_dir: Path) -> Outcome | None:
+    """Take a job's outcome from the cache, and copy its figure into `out_dir`
+
+    Parameters
+    ----------
+    cache_dir : Path
+        The cache
+    key : str
+        The job's key, from `cache_key`
+    out_dir : Path
+        Where the figure goes, under the name the outcome gives
+
+    Returns
+    -------
+    Outcome | None
+        The outcome, or `None` if the cache has none, or lacks its figure
+    """
+    entry = cache_dir / f"{key}.json"
+    try:
+        outcome = Outcome(**json.loads(entry.read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError):
+        return None
+    if outcome.figure is not None:
+        try:
+            shutil.copyfile(cache_dir / f"{key}.png", out_dir / outcome.figure)
+        except OSError:
+            return None
+    return outcome
+
+
+def store(cache_dir: Path, key: str, outcome: Outcome, out_dir: Path) -> None:
+    """Keep a job's outcome and its figure in the cache, unless the run's deadline stopped it
+
+    Parameters
+    ----------
+    cache_dir : Path
+        The cache, made if missing
+    key : str
+        The job's key, from `cache_key`
+    outcome : Outcome
+        The outcome
+    out_dir : Path
+        Where the figure the outcome names was written
+    """
+    if outcome.status == "timeout" and (outcome.error or "").startswith(DEADLINE):
+        return
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    if outcome.figure is not None:
+        shutil.copyfile(out_dir / outcome.figure, cache_dir / f"{key}.png")
+    # The JSON last, and renamed into place: an entry with no figure is never read as whole.
+    partial = cache_dir / f"{key}.json.partial"
+    partial.write_text(json.dumps(asdict(outcome), ensure_ascii=False), encoding="utf-8")
+    os.replace(partial, cache_dir / f"{key}.json")
+
+
+def prune(cache_dir: Path, keep: set[str]) -> None:
+    """Remove every entry from the cache but those of the keys in `keep`
+
+    Parameters
+    ----------
+    cache_dir : Path
+        The cache
+    keep : set[str]
+        The keys of this run's jobs
+    """
+    if not cache_dir.is_dir():
+        return
+    for path in cache_dir.iterdir():
+        if path.is_file() and path.name.split(".", 1)[0] not in keep:
+            path.unlink()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Simulate the models and write `status.json` and the figures
 
@@ -763,6 +887,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--deadline", type=float, default=1500.0, help="seconds for the whole run (25 minutes)"
     )
     parser.add_argument("--only", nargs="+", metavar="ID", help="simulate only these models")
+    parser.add_argument(
+        "--cache-dir",
+        type=Path,
+        help="keep outcomes and figures here, and simulate only the models not kept already",
+    )
     try:
         args = parser.parse_args(sys.argv[1:] if argv is None else list(argv))
     except SystemExit as e:
@@ -774,14 +903,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     todo = [j for j in jobs(registry, args.models_dir) if not args.only or j.id in args.only]
     args.out_dir.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
+    keys = {job.id: cache_key(job, args.timeout) for job in todo} if args.cache_dir else {}
+    done: dict[str, Outcome] = {}
+    for model_id, key in keys.items():
+        if (outcome := cached(args.cache_dir, key, args.out_dir)) is not None:
+            done[model_id] = outcome
     outcomes = run_all(
-        todo,
+        [job for job in todo if job.id not in done],
         args.out_dir,
         timeout=args.timeout,
         workers=args.workers,
         deadline=args.deadline,
         status=args.out_dir / "status.json",
+        done=done,
     )
+    if args.cache_dir:
+        for model_id, key in keys.items():
+            if model_id not in done and model_id in outcomes:
+                store(args.cache_dir, key, outcomes[model_id], args.out_dir)
+        if not args.only:
+            prune(args.cache_dir, set(keys.values()))
     for model_id in sorted(outcomes):
         o = outcomes[model_id]
         where = f" at {o.stage}" if o.stage else ""
@@ -789,7 +930,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{o.status:<8}{model_id:<28}{o.seconds:7.1f} s{error}")
     counts = {s: sum(o.status == s for o in outcomes.values()) for s in ("ok", "failed", "timeout")}
     total = time.monotonic() - started
-    print(", ".join(f"{n} {s}" for s, n in counts.items()) + f", in {total:.0f} s")
+    reused = f" ({len(done)} from the cache)" if done else ""
+    print(", ".join(f"{n} {s}" for s, n in counts.items()) + f"{reused}, in {total:.0f} s")
     return 0
 
 
