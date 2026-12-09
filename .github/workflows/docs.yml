@@ -54,7 +54,8 @@ jobs:
         shell: bash
         run: |
           python -m pytest tests/test_simulate_models.py tests/test_model_pages.py \
-            tests/test_compose.py tests/test_contraction_compositions.py -rs \
+            tests/test_compose.py tests/test_contraction_compositions.py \
+            tests/test_steady_state.py -rs \
             | tee "${RUNNER_TEMP}/tools-tests.log"
           if grep -q "SKIPPED" "${RUNNER_TEMP}/tools-tests.log"; then
             echo "the tests of the tools that need gotranx were skipped"; exit 1

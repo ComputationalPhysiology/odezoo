@@ -1,0 +1,17 @@
+# A linear cell paced every 10 time units, whose state at the start of a beat converges to a
+# value known in closed form; y decays to 0 and has no periodic part.
+parameters(
+period=10.0,
+duration=1.0,
+amplitude=5.0,
+k=ScalarParam(0.1, unit="1", description="the rate of decay")
+)
+
+states(
+x=ScalarParam( 0.0, unit="1", description="paced"),
+y = 2.0
+)
+
+stim = Conditional(Lt(t - period*floor(t/period), duration), amplitude, 0)
+dx_dt = stim - k*x
+dy_dt = -y
