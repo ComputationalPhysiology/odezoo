@@ -667,7 +667,9 @@ def build_parser() -> argparse.ArgumentParser:
     version.add_argument("--license", metavar="SPDX", help="default: that of --derived-from")
     version.add_argument("--notes", metavar="TEXT", help="what was changed, and why")
     version.add_argument(
-        "--time-unit", choices=list(TIME_UNITS), help="the unit of time of an .ode file, if known"
+        "--time-unit",
+        choices=list(TIME_UNITS),
+        help="the unit of time of an .ode file, if known; default: that of --derived-from",
     )
     url = _command(add, "url", "add a file from GitHub, Zenodo, PMR or any URL", _registry_add_url)
     url.add_argument(

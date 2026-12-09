@@ -55,6 +55,28 @@ def test_time_unit_can_be_given(checkout, tmp_path):
     assert 'time_unit = "ms"' in (checkout / BR / "model.toml").read_text()
 
 
+def test_a_derived_ode_file_keeps_its_parents_time_unit(checkout, tmp_path):
+    src = tmp_path / "br.ode"
+    src.write_bytes(b"x")
+    add_version(checkout, "beeler_reuter_1977", src, derived_from="pmr-cb090c9", time_unit="ms")
+    src.write_bytes(b"y")
+    v = add_version(checkout, "beeler_reuter_1977", src, derived_from="v1")
+    assert v.time_unit == "ms"
+    assert load_checkout(checkout).get("beeler_reuter_1977").version("v2").time_unit == "ms"
+    src.write_bytes(b"z")
+    v = add_version(checkout, "beeler_reuter_1977", src, derived_from="v2", time_unit="s")
+    assert v.time_unit == "s"
+
+
+def test_a_cellml_file_derived_from_one_with_a_time_unit_takes_none(checkout, tmp_path):
+    src = tmp_path / "br.ode"
+    src.write_bytes(b"x")
+    add_version(checkout, "beeler_reuter_1977", src, derived_from="pmr-cb090c9", time_unit="ms")
+    cellml = tmp_path / "br.cellml"
+    cellml.write_bytes(b"y")
+    assert add_version(checkout, "beeler_reuter_1977", cellml, derived_from="v1").time_unit is None
+
+
 def test_a_cellml_file_takes_no_time_unit(checkout, tmp_path):
     before = (checkout / BR / "model.toml").read_text()
     src = tmp_path / "br.cellml"

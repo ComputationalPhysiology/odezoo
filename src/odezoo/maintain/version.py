@@ -62,7 +62,8 @@ def add_version(
     notes : str, optional
         What was changed, and why
     time_unit : str, optional
-        The unit of time of an `.ode` file, `ms` or `s`, by default `None`: not recorded
+        The unit of time of an `.ode` file, `ms` or `s`, by default that of `derived_from` if
+        it records one (a composition's included), else not recorded
     today : date, optional
         The day to record as `added`, by default today
 
@@ -95,6 +96,8 @@ def add_version(
         )
     parent = model.version(derived_from)
     data = file.read_bytes()
+    if time_unit is None and format == "ode":
+        time_unit = parent.known_time_unit
     vid = next_version_id(model)
     version = Version(
         id=vid,

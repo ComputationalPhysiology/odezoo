@@ -59,9 +59,11 @@ It gets the next id `v1`, `v2`, …, records the version it was derived from, an
 version's licence unless `--license` says otherwise.
 
 gotranx keeps no unit of time in an `.ode` file, so give it with `--time-unit ms` (or `s`) when
-you add one. It is recorded as the version's `time_unit`, and the site's simulations read it: an
-`.ode` file without one is taken to be in seconds, as the contraction and circulation models are.
-Like the file itself, it cannot change once the version is released.
+you add one. An `.ode` file derived from a version that records a unit, a composition's
+included, takes that unit unless `--time-unit` says otherwise. It is recorded as the version's
+`time_unit`, and the site's simulations read it: an `.ode` file without one is taken to be in
+seconds, as the contraction and circulation models are. Like the file itself, it cannot change
+once the version is released.
 
 ## A composed model
 
@@ -79,7 +81,8 @@ without the glue's sha256 and the tools' versions, which the command records its
 
 - `time_unit`, `ms` or `s`, and `glue`, the glue file's path, relative to the recipe;
 - one `[[parts]]` table per part, with its `name` in the glue file, its `model` and `version` in
-  the registry, which must keep a copy of it, its `time_unit`, and, optionally, `rename`;
+  the registry, which must keep a copy of it, its `time_unit`, which must be the version's own
+  if it records one, and, optionally, `rename`;
 - optionally, one `[splits.<name>]` table per way to split the file, with `inputs`, `outputs`
   and a `description`.
 

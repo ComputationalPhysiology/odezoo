@@ -180,6 +180,10 @@ def _add_first(root):
     add(root)
 
 
+def _con_recorded_in_ms(root):
+    edit(root / "models/con_1/model.toml", 'format = "ode"', 'format = "ode"\ntime_unit = "ms"')
+
+
 @pytest.mark.parametrize(
     "prepare, changes, match",
     [
@@ -189,6 +193,7 @@ def _add_first(root):
         (_glue_syntax_error, {}, "syntax error"),
         (None, {"description": None}, "needs a name and a description"),
         (_add_first, {"description": None}, "is already a model"),
+        (_con_recorded_in_ms, {}, "part con is in s, but con_1 v1 is in ms"),
     ],
     ids=[
         "split fails",
@@ -197,6 +202,7 @@ def _add_first(root):
         "glue syntax error",
         "new model without description",
         "existing model given name",
+        "part in another time unit",
     ],
 )
 def test_add_composition_refuses_and_writes_nothing(tmp_path, prepare, changes, match):

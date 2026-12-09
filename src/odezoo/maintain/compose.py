@@ -271,7 +271,8 @@ def _part_versions(root: Path, parts: Iterable[Part]) -> list[tuple[Part, Model,
     Raises
     ------
     RegistryError
-        If a part's model or version is not in the checkout, or the version has no copy there
+        If a part's model or version is not in the checkout, the version has no copy there, or
+        it records a unit of time other than the part's
     """
     found = []
     for part in parts:
@@ -292,6 +293,12 @@ def _part_versions(root: Path, parts: Iterable[Part]) -> list[tuple[Part, Model,
             raise RegistryError(
                 f"part {part.name}: {model.id} {version.id} has no copy in the checkout "
                 f"({version.license}), so it cannot be composed"
+            )
+        recorded = version.known_time_unit
+        if recorded is not None and recorded != part.time_unit:
+            raise RegistryError(
+                f"part {part.name} is in {part.time_unit}, but {model.id} {version.id} is in "
+                f"{recorded}; correct the part's time_unit in the recipe"
             )
         found.append((part, model, version))
     return found
