@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "odezoo"
-version = "0.3.0"
+version = "0.4.0"
 description = "A curated registry of ODE models (CellML and gotranx .ode), fetched and verified by sha256"
 readme = "README.md"
 license = "MIT"
@@ -94,7 +94,7 @@ tag = true
 sign_tags = false
 tag_name = "v{new_version}"
 tag_message = "Bump version: {current_version} → {new_version}"
-current_version = "0.3.0"
+current_version = "0.4.0"
 
 
 [[tool.bumpversion.files]]
