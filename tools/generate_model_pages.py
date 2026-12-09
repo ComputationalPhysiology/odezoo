@@ -233,7 +233,8 @@ def _versions(model: Model, registry: Registry) -> list[str]:
     for v in model.versions:
         default = " (default)" if v.id == model.default_version else ""
         mirror = mirror_url(registry, model, v)
-        cells = [f"`{v.id}`{default}", v.format, v.added.isoformat(), v.license]
+        unit = f" ({v.known_time_unit})" if v.known_time_unit else ""
+        cells = [f"`{v.id}`{default}", v.format + unit, v.added.isoformat(), v.license]
         if derived:
             cells.append(f"`{v.derived_from}`" if v.derived_from else "")
         if notes:

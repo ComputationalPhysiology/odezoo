@@ -100,6 +100,13 @@ def test_versions_table_links_the_mirror_at_the_commit():
     assert br.versions[0].source.page_url() in text
 
 
+def test_versions_table_shows_a_known_time_unit():
+    comp = helpers.make_composition()
+    reg = registry(comp, make_model(id="torord_dyn_cl"), make_model(id="land_2017"))
+    assert "| ode (ms) |" in model_pages.model_page(comp, reg, models_dir=None)
+    assert "| cellml |" in page(br)
+
+
 def test_no_mirror_link_without_a_commit_or_a_kept_file():
     assert "raw.githubusercontent.com" not in page(br, registry(br, commit=None))
     text = page(bare)

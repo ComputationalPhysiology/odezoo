@@ -155,7 +155,9 @@ class _Checker:
         self.files(folder, model)
 
     def composition(self, folder: Path, v: Version) -> None:
-        """Check a composed version: its glue, parts, licence and notices, then compose it again
+        """Check a composed version, then compose it again
+
+        Its glue, its parts and their time units, and its licence and notices are checked.
 
         Parameters
         ----------
@@ -196,6 +198,12 @@ class _Checker:
                 complete = False
                 errors.append(
                     f"{where}'s part {part.name} is {part.model} {part.version}, {problem}"
+                )
+            recorded = None if part_version is None else part_version.known_time_unit
+            if recorded is not None and recorded != part.time_unit:
+                errors.append(
+                    f"{where}'s part {part.name} is in {part.time_unit}, but {part.model} "
+                    f"{part.version} is in {recorded}"
                 )
             if part_version is not None:
                 notice = self.root / "models" / part.model / LICENSE_FILE

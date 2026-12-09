@@ -17,6 +17,7 @@ doi = "10.1101/2025.03.24.645031"
 [[versions]]
 id = "v1"
 format = "ode"
+time_unit = "ms"
 sha256 = "2df9693ac2d4b3afe4d086768e2e1ab29c48976956c9161d018d6e6c0fd9a94b"
 license = "MIT"
 file = "v1.ode"

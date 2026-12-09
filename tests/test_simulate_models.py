@@ -5,6 +5,7 @@ import json
 import math
 import sys
 import time
+from dataclasses import replace
 from datetime import date
 
 import helpers
@@ -19,7 +20,8 @@ pytest.importorskip("crossbridge", reason="the calcium transients come from cros
 import numpy as np  # noqa: E402
 
 from odezoo.maintain.compose import add_composition, read_recipe  # noqa: E402
-from odezoo.registry import build, load_checkout  # noqa: E402
+from odezoo.maintain.toml import dump_model  # noqa: E402
+from odezoo.registry import build, load_checkout, read_model  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
     "simulate_models", REPO / "tools" / "simulate_models.py"
@@ -274,6 +276,18 @@ def test_jobs_take_the_time_unit_of_a_composition(tmp_path):
     found = {j.id: j for j in sim.jobs(load_checkout(root), root / "models")}
     assert found["ep_1_con_1"].time_unit == "ms"
     assert found["ep_1"].time_unit is None and found["con_1"].time_unit is None
+
+
+def test_jobs_take_the_time_unit_a_version_records(tmp_path):
+    # tworld_no_contraction is a plain .ode file in ms; read as seconds, it never repolarised.
+    root = _composed_checkout(tmp_path)
+    folder = root / "models" / "ep_1"
+    model = read_model(folder)
+    version = replace(model.versions[0], time_unit="ms")
+    (folder / "model.toml").write_text(dump_model(replace(model, versions=(version,))))
+    found = {j.id: j for j in sim.jobs(load_checkout(root), root / "models")}
+    assert found["ep_1"].time_unit == "ms"
+    assert found["con_1"].time_unit is None
 
 
 def test_composition_simulates(tmp_path):

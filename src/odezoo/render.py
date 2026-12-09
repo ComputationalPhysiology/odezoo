@@ -200,7 +200,7 @@ def print_model(model: Model, out: Console, *, family: Sequence[str] = ()) -> No
     notes = any(v.notes for v in model.versions)
     versions = Table(title="Versions", title_justify="left")
     versions.add_column("Version", no_wrap=True)
-    versions.add_column("Format")
+    versions.add_column("Format", no_wrap=True)
     versions.add_column("Added", no_wrap=True)
     versions.add_column("Licence", no_wrap=True)
     if derived:
@@ -210,7 +210,8 @@ def print_model(model: Model, out: Console, *, family: Sequence[str] = ()) -> No
     versions.add_column("Source", overflow="fold")
     for v in model.versions:
         default = " (default)" if v.id == model.default_version else ""
-        cells: list[Text | str] = [Text(v.id + default), v.format, v.added.isoformat()]
+        unit = f" ({v.known_time_unit})" if v.known_time_unit else ""
+        cells: list[Text | str] = [Text(v.id + default), v.format + unit, v.added.isoformat()]
         cells.append(Text(v.license))
         if derived:
             cells.append(Text(v.derived_from or ""))

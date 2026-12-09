@@ -96,8 +96,9 @@ gotranx cellml2ode models/tentusscher_2006_epi.cellml -o models/tentusscher_2006
 Then read the `.ode` file before generating code:
 
 - **Time unit**: most CellML electrophysiology models are in ms; the contraction and circulation
-  `.ode` files are in s (the header says so, e.g. Land: `# Units: s, uM, um, Pa`). Convert before
-  coupling (the gotranx-odes skill's composition guide).
+  `.ode` files are in s (the header says so, e.g. Land: `# Units: s, uM, um, Pa`). `odezoo info`
+  shows it in the Format column (`ode (ms)`) when the registry records it, as for compositions and
+  `tworld_no_contraction`. Convert before coupling (the gotranx-odes skill's composition guide).
 - **Membrane potential name**: `grep -n "_dt = " models/<id>.ode` lists the derivatives (`V`, `v`,
   `membrane_V`, ...; on Windows, `Select-String "_dt = " models\<id>.ode`). Downstream solvers ask
   for it. A state called `v` is not always the membrane potential: in Courtemanche it is a gate.

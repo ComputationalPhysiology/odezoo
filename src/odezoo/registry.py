@@ -17,7 +17,7 @@ from .errors import ModelNotFound, RegistryError
 from .schema import GIT_COMMIT, Model, model_to_dict, parse_model
 
 MIRROR_BASE = "https://raw.githubusercontent.com/ComputationalPhysiology/odezoo"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 ENV_VAR = "ODEZOO_REGISTRY"
 
 

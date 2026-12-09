@@ -169,8 +169,8 @@ def load(path: Path, time_unit: str | None = None) -> tuple[Any, float]:
     path : Path
         A `.cellml` or `.ode` file
     time_unit : str | None, optional
-        The time unit of an `.ode` file, `s` or `ms`, by default `None`: seconds. A composition
-        records its own.
+        The time unit of an `.ode` file, `s` or `ms`, by default `None`: seconds. The registry
+        records it for a composition, and for another `.ode` version when it is not seconds.
 
     Returns
     -------
@@ -477,7 +477,8 @@ class Job:
     title : str
         The figure's title
     time_unit : str | None, optional
-        The time unit of a composition, `ms` or `s`, by default `None`: not a composition
+        The time unit of an `.ode` file, `ms` or `s`, as the registry records it, by default
+        `None`: not recorded, so seconds for an `.ode` file
     """
 
     id: str
@@ -541,7 +542,7 @@ def jobs(registry: Any, models_dir: Path) -> list[Job]:
         model = registry.models[model_id]
         version = choose_version(model)
         path = models_dir / model_id / version.file if version.file else None
-        unit = version.composition.time_unit if version.composition else None
+        unit = version.known_time_unit
         result.append(Job(model_id, version.id, path, model.categories[0], model.name, unit))
     return result
 

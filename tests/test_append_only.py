@@ -51,6 +51,17 @@ def test_removing_a_model():
     ]
 
 
+def test_a_time_unit_is_frozen():
+    # It says how to read the file, as the format does; a version without one keeps none.
+    assert append_only_problems(doc(V0, V1), doc(V0, {**V1, "time_unit": "ms"})) == [
+        "beeler_reuter_1977 v1: time_unit changed"
+    ]
+    timed = {**V1, "time_unit": "ms"}
+    assert append_only_problems(doc(V0, timed), doc(V0, {**V1, "time_unit": "s"})) == [
+        "beeler_reuter_1977 v1: time_unit changed"
+    ]
+
+
 @pytest.mark.parametrize("field", ["format", "sha256", "file"])
 def test_changing_a_frozen_field(field):
     changed = {**V1, field: "c" * 64 if field == "sha256" else "cellml"}
@@ -76,7 +87,7 @@ def test_cli_check_against(capsys, checkout, tmp_path):
     assert code == 1 and "beeler_reuter_1977 pmr-cb090c9: sha256 changed" in out
 
 
-@pytest.mark.parametrize("content", ["not json", '{"schema": 3, "models": []}'])
+@pytest.mark.parametrize("content", ["not json", '{"schema": 4, "models": []}'])
 def test_cli_check_against_a_bad_file(capsys, checkout, tmp_path, content):
     old = tmp_path / "old.json"
     old.write_text(content, encoding="utf-8")

@@ -58,6 +58,11 @@ odezoo --registry . registry add version ID FILE --derived-from V --notes "what 
 It gets the next id `v1`, `v2`, …, records the version it was derived from, and takes that
 version's licence unless `--license` says otherwise.
 
+gotranx keeps no unit of time in an `.ode` file, so give it with `--time-unit ms` (or `s`) when
+you add one. It is recorded as the version's `time_unit`, and the site's simulations read it: an
+`.ode` file without one is taken to be in seconds, as the contraction and circulation models are.
+Like the file itself, it cannot change once the version is released.
+
 ## A composed model
 
 Models already in the registry, such as a cell model and a contraction model, can be coupled by

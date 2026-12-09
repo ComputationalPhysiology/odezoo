@@ -140,6 +140,52 @@ def test_composition_reads_back():
     assert parse_model(model_to_dict(m), where="again") == m
 
 
+def ode_model_dict(**version_fields):
+    """`model_dict` with its version an `.ode` file, with `version_fields` set"""
+    data = model_dict()
+    data["versions"][0].update(format="ode", file="pmr-cb090c9.ode", **version_fields)
+    return data
+
+
+def test_an_ode_version_records_its_time_unit():
+    m = parse_model(ode_model_dict(time_unit="ms"), where="x")
+    assert m.versions[0].time_unit == "ms"
+    assert list(model_to_dict(m)["versions"][0])[:3] == ["id", "format", "time_unit"]
+    assert parse_model(model_to_dict(m), where="again") == m
+
+
+def test_a_time_unit_is_optional():
+    v = parse_model(ode_model_dict(), where="x").versions[0]
+    assert v.time_unit is None
+    assert "time_unit" not in model_to_dict(make_model())["versions"][0]
+
+
+def test_known_time_unit_is_the_versions_or_its_compositions():
+    assert parse_model(ode_model_dict(time_unit="s"), where="x").versions[0].known_time_unit == "s"
+    assert parse_model(ode_model_dict(), where="x").versions[0].known_time_unit is None
+    assert make_composition().versions[0].known_time_unit == "ms"
+
+
+@pytest.mark.parametrize(
+    ("data", "words"),
+    [
+        (lambda: ode_model_dict(time_unit="h"), "ms or s"),
+        (lambda: _with(model_dict(), time_unit="ms"), ".ode"),
+        (lambda: _with(composition_dict(), time_unit="ms"), "composition.time_unit"),
+    ],
+)
+def test_time_unit_rules(data, words):
+    with pytest.raises(RegistryError) as e:
+        parse_model(data(), where="test")
+    assert e.value.field == "versions[0].time_unit" and words in str(e.value)
+
+
+def _with(data, **version_fields):
+    """`data` with its first version's `version_fields` set"""
+    data["versions"][0].update(version_fields)
+    return data
+
+
 def test_composition_dict_keys_follow_the_spec_order():
     v = model_to_dict(make_composition())["versions"][0]
     assert list(v)[-2:] == ["composition", "splits"]
