@@ -7,6 +7,8 @@ downloads a model's file exactly as it was recorded, verified by its sha256. The
 only the models chosen for it, and each model has one `model.toml` that says where its files come
 from, which paper it belongs to, and how to find it.
 
+<img width="800" height="500" alt="odezoo" src="https://github.com/user-attachments/assets/251d4959-9311-4467-8fd0-3eadc7269ff5" />
+
 ## Install
 
 odezoo needs Python 3.11 or later.
