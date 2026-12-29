@@ -25,3 +25,13 @@ type = "pmr"
 workspace = "https://models.physiomeproject.org/workspace/jafri_rice_winslow_1998"
 commit = "d90ab33d58f5500d20067b80b595ec9ebaf24501"
 path = "jafri_rice_winslow_1998_a.cellml"
+
+[[versions]]
+id = "v1"
+format = "cellml"
+sha256 = "b4eeac412d8ef28543337b3e155df3f8ee6196ac988ec5829b465eb68888cfb7"
+license = "CC-BY-3.0"
+file = "v1.cellml"
+derived_from = "pmr-d90ab33"
+added = 2026-12-29
+notes = "Corrects dC_Ca0/dt of the L-type Ca2+ channel: the term gamma*C_Ca0 is now gamma*C0, as in Eq. 28 of the paper, so that the 12 channel states keep their sum"
